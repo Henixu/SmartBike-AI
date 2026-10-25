@@ -1,0 +1,71 @@
+{
+  "target": "count",
+  "identifier": "datetime",
+  "features": [
+    "season",
+    "weather",
+    "holiday",
+    "workingday",
+    "is_weekend",
+    "temp",
+    "atemp",
+    "humidity",
+    "windspeed",
+    "hour",
+    "month",
+    "year",
+    "weekday",
+    "hour_sin",
+    "hour_cos",
+    "month_sin",
+    "month_cos"
+  ],
+  "categorical_features": [
+    "season",
+    "weather"
+  ],
+  "binary_features": [
+    "holiday",
+    "workingday",
+    "is_weekend"
+  ],
+  "numeric_features": [
+    "temp",
+    "atemp",
+    "humidity",
+    "windspeed",
+    "hour",
+    "month",
+    "year",
+    "weekday",
+    "hour_sin",
+    "hour_cos",
+    "month_sin",
+    "month_cos"
+  ],
+  "excluded_columns": {
+    "casual": "component of the target (leakage)",
+    "registered": "component of the target (leakage)",
+    "day": "day of month: labelled data only covers days 1-19",
+    "humidity_imputed": "data-quality flag",
+    "atemp_imputed": "data-quality flag"
+  },
+  "derived_features": {
+    "hour": "datetime.hour",
+    "month": "datetime.month",
+    "year": "datetime.year - 2011",
+    "weekday": "datetime.dayofweek (Monday = 0)",
+    "is_weekend": "weekday >= 5",
+    "hour_sin/hour_cos": "sin/cos(2*pi*hour/24)",
+    "month_sin/month_cos": "sin/cos(2*pi*(month-1)/12)"
+  },
+  "preprocessing": {
+    "categorical": "OneHotEncoder(handle_unknown='ignore')",
+    "binary": "passthrough",
+    "numeric": "StandardScaler for linear models, passthrough for tree models"
+  },
+  "split": {
+    "seed": 42,
+    "test_days_per_month": 4
+  }
+}

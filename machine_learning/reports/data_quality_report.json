@@ -1,0 +1,106 @@
+{
+  "source": "bike_original.csv",
+  "inspection": {
+    "rows": 10886,
+    "columns": 12,
+    "dtypes": {
+      "datetime": "datetime64[us]",
+      "season": "int64",
+      "holiday": "int64",
+      "workingday": "int64",
+      "weather": "int64",
+      "temp": "float64",
+      "atemp": "float64",
+      "humidity": "int64",
+      "windspeed": "float64",
+      "casual": "int64",
+      "registered": "int64",
+      "count": "int64"
+    },
+    "datetime_range": [
+      "2011-01-01 00:00:00",
+      "2012-12-19 23:00:00"
+    ],
+    "labelled_days": 456,
+    "missing_values": {
+      "datetime": 0,
+      "season": 0,
+      "holiday": 0,
+      "workingday": 0,
+      "weather": 0,
+      "temp": 0,
+      "atemp": 0,
+      "humidity": 0,
+      "windspeed": 0,
+      "casual": 0,
+      "registered": 0,
+      "count": 0
+    },
+    "duplicated_rows": 0,
+    "duplicated_timestamps": 0,
+    "missing_hours_within_labelled_days": 58,
+    "missing_hours_sample": [
+      "2011-01-02 05:00:00",
+      "2011-01-03 02:00:00",
+      "2011-01-03 03:00:00",
+      "2011-01-04 03:00:00",
+      "2011-01-05 03:00:00",
+      "2011-01-06 03:00:00",
+      "2011-01-07 03:00:00",
+      "2011-01-11 03:00:00",
+      "2011-01-11 04:00:00",
+      "2011-01-12 03:00:00"
+    ]
+  },
+  "validation_raw": {
+    "season_outside_domain": 0,
+    "holiday_outside_domain": 0,
+    "workingday_outside_domain": 0,
+    "weather_outside_domain": 0,
+    "temp_out_of_range": 0,
+    "atemp_out_of_range": 0,
+    "humidity_out_of_range": 0,
+    "windspeed_out_of_range": 0,
+    "casual_out_of_range": 0,
+    "registered_out_of_range": 0,
+    "count_out_of_range": 0,
+    "count_not_equal_casual_plus_registered": 0,
+    "workingday_inconsistent_with_calendar": 0,
+    "holiday_and_workingday_both_1": 0,
+    "season_inconsistent_with_month": 0,
+    "humidity_zero": 22,
+    "atemp_temp_gap_gt_10": 24,
+    "windspeed_zero": 1313,
+    "weather_4_rows": 1
+  },
+  "cleaning": {
+    "dropped_duplicate_rows": 0,
+    "humidity_imputed": 22,
+    "atemp_imputed": 24
+  },
+  "validation_cleaned": {
+    "season_outside_domain": 0,
+    "holiday_outside_domain": 0,
+    "workingday_outside_domain": 0,
+    "weather_outside_domain": 0,
+    "temp_out_of_range": 0,
+    "atemp_out_of_range": 0,
+    "humidity_out_of_range": 0,
+    "windspeed_out_of_range": 0,
+    "casual_out_of_range": 0,
+    "registered_out_of_range": 0,
+    "count_out_of_range": 0,
+    "count_not_equal_casual_plus_registered": 0,
+    "workingday_inconsistent_with_calendar": 0,
+    "holiday_and_workingday_both_1": 0,
+    "season_inconsistent_with_month": 0,
+    "humidity_zero": 0,
+    "atemp_temp_gap_gt_10": 0,
+    "windspeed_zero": 1313,
+    "weather_4_rows": 1
+  },
+  "cleaned_shape": [
+    10886,
+    24
+  ]
+}

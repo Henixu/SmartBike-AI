@@ -1,0 +1,53 @@
+{
+  "seed": 42,
+  "strategy": "4 whole days per (year, month) held out for test",
+  "train_rows": 8594,
+  "test_rows": 2292,
+  "test_fraction": 0.2105,
+  "train_days": 360,
+  "test_days": 96,
+  "target_train": {
+    "mean": 190.56,
+    "std": 180.26,
+    "min": 1,
+    "q25": 43.0,
+    "median": 144.0,
+    "q75": 282.0,
+    "max": 977
+  },
+  "target_test": {
+    "mean": 195.39,
+    "std": 184.43,
+    "min": 1,
+    "q25": 41.0,
+    "median": 150.0,
+    "q75": 291.25,
+    "max": 901
+  },
+  "target_ks_test": {
+    "statistic": 0.0167,
+    "pvalue": 0.6887
+  },
+  "season_share_train": {
+    "1": 0.247,
+    "2": 0.251,
+    "3": 0.251,
+    "4": 0.251
+  },
+  "season_share_test": {
+    "1": 0.246,
+    "2": 0.251,
+    "3": 0.251,
+    "4": 0.251
+  },
+  "checks": {
+    "rows_preserved": true,
+    "no_timestamp_overlap": true,
+    "no_day_overlap": true,
+    "no_leakage_columns": true,
+    "target_not_in_features": true,
+    "no_missing_values": true,
+    "all_months_in_test": true
+  },
+  "all_checks_passed": true
+}
