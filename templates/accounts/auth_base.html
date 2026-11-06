@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% comment %}Two-panel layout for sign up / log in: brand panel on the left (desktop only), form on the right.{% endcomment %}
+
+{% block content %}
+<div class="container py-4 py-lg-5">
+  <div class="sb-card sb-auth">
+    <div class="row g-0">
+      <aside class="col-lg-5 sb-auth-aside d-none d-lg-flex flex-column">
+        <span class="sb-brand-mark mb-4" style="background: rgba(255,255,255,.16)" aria-hidden="true"><i class="bi bi-bicycle"></i></span>
+        {% block aside %}
+          <h2 class="mb-3">Bikes where you need them.</h2>
+          <p class="mb-4">SmartBike AI forecasts demand every hour so the station next to you has a bike when you arrive.</p>
+          <ul class="list-unstyled d-grid gap-3 mb-0">
+            <li class="d-flex gap-3"><span class="sb-check"><i class="bi bi-check-lg" aria-hidden="true"></i></span> Reserve a bike for 15 minutes</li>
+            <li class="d-flex gap-3"><span class="sb-check"><i class="bi bi-check-lg" aria-hidden="true"></i></span> Classic and electric bikes</li>
+            <li class="d-flex gap-3"><span class="sb-check"><i class="bi bi-check-lg" aria-hidden="true"></i></span> Pay only for the time you ride</li>
+          </ul>
+        {% endblock %}
+        <p class="small mt-auto pt-5 mb-0" style="color: rgba(255,255,255,.65)">Your data stays private. We never share your details.</p>
+      </aside>
+
+      <div class="col-lg-7 sb-auth-form">
+        <div class="mx-auto" style="max-width: 26rem;">
+          <h1 class="h3 mb-1">{% block auth_title %}{% endblock %}</h1>
+          <p class="text-muted mb-4">{% block auth_subtitle %}{% endblock %}</p>
+          {% block auth_form %}{% endblock %}
+          <div class="sb-divider my-4">or</div>
+          <p class="text-center mb-0">{% block auth_switch %}{% endblock %}</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

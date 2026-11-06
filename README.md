@@ -61,6 +61,21 @@ py -3.14 -m venv .venv
 Run every test (ML + database + admin) with `.venv\Scripts\python -m pytest`. Database tests create and drop a
 temporary `test_smartbike` database, so the PostgreSQL user needs the CREATEDB right.
 
+## Design system
+
+All pages share one look, defined in `static/css/app.css` (on top of Bootstrap 5.3) and a few template partials:
+
+- **Tokens** on `:root` (colours, radius, shadows), redefined for **dark mode**. The theme follows the OS setting;
+  the moon/sun button in the navbar overrides it and is remembered per browser.
+- **Components** prefixed `.sb-*`: cards, hero, badges, avatar, auth two-panel layout, definition lists.
+- **Partials**: `includes/field.html` (one form field with label, required/optional mark, error, help),
+  `includes/form.html` (whole form), `includes/form_errors.html` (error summary). Forms get Bootstrap classes,
+  autofill hints and `is-invalid` / `aria-invalid` automatically from `BootstrapFormMixin`.
+- **UX helpers** in `static/js/app.js`: show/hide password, double-submit protection, theme toggle.
+- Accessibility: skip link, visible focus rings, labelled icons and chart, `aria-current` in the navbar,
+  reduced-motion support. Branded `404.html` and a standalone `500.html` (shown when `DJANGO_DEBUG` is off).
+- Font: Plus Jakarta Sans (Google Fonts). Icons: Bootstrap Icons.
+
 ## Database (US-07)
 
 ```
@@ -100,7 +115,38 @@ Every model is registered at <http://127.0.0.1:8000/admin/>, with search, filter
 - **Rentals** show their payment inline. Users, bikes and stations are picked with search boxes (autocomplete).
 - **Demand predictions** are read-only: they are a log of what the model answered.
 
-Only staff accounts can open the admin. Create one with `python manage.py createsuperuser`.
+Only administrators can open the admin (see roles below). Create the first one with `python manage.py createsuperuser`.
+
+## Authentication and users (US-09 → US-11)
+
+| URL | Page | Access |
+|---|---|---|
+| `/accounts/signup/` | Create an account (logs you in straight away) | Visitors |
+| `/accounts/login/` | Log in, then back to the page you asked for | Visitors |
+| `/accounts/logout/` | Log out (POST only, from the navbar button) | Logged in |
+| `/accounts/profile/` | Your details and number of rentals | Logged in |
+| `/accounts/profile/edit/` | Change name, email, phone | Logged in |
+| `/accounts/password/` | Change password (you stay logged in) | Logged in |
+
+- Sign-up always creates a **customer**: the form only accepts username, email, name, phone and password, so a visitor
+  can't give themselves a role. Emails are unique (case-insensitive) and stored in lowercase. Passwords go through
+  Django's validators (length, common passwords, similarity, numeric).
+- Profile editing can't change the username or the role.
+
+**Roles** (`User.role`):
+
+| Role | Website | Django Admin |
+|---|---|---|
+| Customer | ✓ | ✗ |
+| Administrator | ✓ | ✓ all SmartBike data: users, stations, bikes, rentals, payments, predictions |
+| Superuser | ✓ | ✓ everything, including groups and raw permissions |
+
+- The role is the only switch: `is_staff` follows it automatically, so promoting a user to Administrator (or back to
+  Customer) in the admin is enough. Bulk actions: *make administrators*, *make customers*, *deactivate*, *reactivate*.
+- Safeguards: administrators can't grant superuser status, groups or raw permissions, can't edit or delete a
+  superuser, and can't demote, deactivate or delete their own account.
+- Deactivated users can't log in and lose all permissions. Prefer deactivating to deleting: users with rentals are
+  protected from deletion.
 
 ## Machine learning pipeline
 

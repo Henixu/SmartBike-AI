@@ -36,3 +36,31 @@ def test_customers_cannot_open_admin(client):
     client.force_login(User.objects.create_user("rider", "rider@example.com", "x-Strong-pass-1"))
     response = client.get(reverse("admin:fleet_bike_changelist"))
     assert response.status_code == 302 and "/admin/login/" in response.url
+
+
+# --- Pages (UI) ---------------------------------------------------------------------
+
+def test_home_shows_real_demand_profile_and_commute_peaks(client):
+    response = client.get(reverse("home"))
+    assert response.status_code == 200
+    bars = response.context["hourly_demand"]
+    assert len(bars) == 24
+    assert [bar["hour"] for bar in bars if bar["peak"]] == [8, 17]  # morning and evening rush
+    assert response.context["model_scores"]["rmsle"] < 0.4
+
+
+def test_home_counts_only_active_stations_and_available_bikes(client):
+    from fleet.models import Bike, Station
+
+    station = Station.objects.create(name="Central", latitude=36.8, longitude=10.18, capacity=10)
+    Station.objects.create(name="Closed", latitude=36.8, longitude=10.19, capacity=10, is_active=False)
+    Bike.objects.create(code="SB-1", station=station)
+    Bike.objects.create(code="SB-2", station=station, status=Bike.Status.MAINTENANCE)
+    context = client.get(reverse("home")).context
+    assert (context["active_stations"], context["available_bikes"]) == (1, 1)
+
+
+def test_unknown_page_uses_the_branded_404(client):
+    response = client.get("/this-page-does-not-exist/")
+    assert response.status_code == 404
+    assert b"This page took a wrong turn" in response.content

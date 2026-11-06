@@ -1,0 +1,14 @@
+{% comment %}One form field with label, input, error and help text. Usage: {% include "includes/field.html" with field=form.email %}{% endcomment %}
+<div class="mb-3">
+  <label class="form-label" for="{{ field.id_for_label }}">
+    {{ field.label }}{% if field.field.required %}<span class="sb-required" aria-hidden="true">*</span>{% else %} <span class="text-muted fw-normal small">(optional)</span>{% endif %}
+  </label>
+  {{ field }}
+  {% if field.errors %}
+    <div class="invalid-feedback d-block" id="{{ field.auto_id }}_error">
+      {% for error in field.errors %}<div><i class="bi bi-exclamation-circle me-1" aria-hidden="true"></i>{{ error }}</div>{% endfor %}
+    </div>
+  {% elif field.help_text %}
+    <div class="form-text">{{ field.help_text }}</div>
+  {% endif %}
+</div>

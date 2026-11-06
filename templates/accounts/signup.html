@@ -1,0 +1,26 @@
+{% extends "accounts/auth_base.html" %}
+
+{% block title %}Sign up · SmartBike AI{% endblock %}
+{% block auth_title %}Create your account{% endblock %}
+{% block auth_subtitle %}It takes less than a minute. Fields marked <span class="sb-required">*</span> are required.{% endblock %}
+
+{% block auth_form %}
+<form method="post" novalidate data-sb-submit-once>
+  {% csrf_token %}
+  {% include "includes/form_errors.html" %}
+  <div class="row gx-3">
+    <div class="col-sm-6">{% include "includes/field.html" with field=form.first_name %}</div>
+    <div class="col-sm-6">{% include "includes/field.html" with field=form.last_name %}</div>
+  </div>
+  {% include "includes/field.html" with field=form.username %}
+  {% include "includes/field.html" with field=form.email %}
+  {% include "includes/field.html" with field=form.phone_number %}
+  {% include "includes/field.html" with field=form.password1 %}
+  {% include "includes/field.html" with field=form.password2 %}
+  <button type="submit" class="btn btn-primary btn-lg w-100 mt-2">Create account</button>
+</form>
+{% endblock %}
+
+{% block auth_switch %}
+Already have an account? <a class="fw-semibold" href="{% url 'accounts:login' %}">Log in</a>
+{% endblock %}

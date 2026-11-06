@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% comment %}Narrow settings page under "My account": breadcrumb, card with form, actions.{% endcomment %}
+
+{% block content %}
+<div class="container pb-4">
+  <div class="mx-auto" style="max-width: 40rem;">
+    <header class="sb-page-header">
+      <nav aria-label="breadcrumb">
+        <ol class="breadcrumb sb-breadcrumb mb-2">
+          <li class="breadcrumb-item"><a href="{% url 'accounts:profile' %}">My account</a></li>
+          <li class="breadcrumb-item active" aria-current="page">{% block page_title %}{% endblock %}</li>
+        </ol>
+      </nav>
+      <h1 class="h2 mb-1">{% block heading %}{% endblock %}</h1>
+      <p class="text-muted mb-0">{% block subtitle %}{% endblock %}</p>
+    </header>
+
+    <div class="sb-card sb-card-body">
+      <form method="post" novalidate data-sb-submit-once>
+        {% csrf_token %}
+        {% include "includes/form.html" %}
+        <div class="d-flex flex-column-reverse flex-sm-row justify-content-end gap-2 pt-3 mt-2 border-top">
+          <a class="btn btn-soft" href="{% url 'accounts:profile' %}">Cancel</a>
+          <button type="submit" class="btn btn-primary">{% block submit_label %}Save changes{% endblock %}</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

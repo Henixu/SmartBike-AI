@@ -1,0 +1,18 @@
+{% extends "accounts/auth_base.html" %}
+
+{% block title %}Log in · SmartBike AI{% endblock %}
+{% block auth_title %}Welcome back{% endblock %}
+{% block auth_subtitle %}Log in to reserve and ride.{% endblock %}
+
+{% block auth_form %}
+<form method="post" novalidate data-sb-submit-once>
+  {% csrf_token %}
+  {% include "includes/form.html" %}
+  <input type="hidden" name="next" value="{{ next }}">
+  <button type="submit" class="btn btn-primary btn-lg w-100 mt-2">Log in</button>
+</form>
+{% endblock %}
+
+{% block auth_switch %}
+New to SmartBike AI? <a class="fw-semibold" href="{% url 'accounts:signup' %}">Create an account</a>
+{% endblock %}

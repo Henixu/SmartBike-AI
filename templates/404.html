@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+
+{% block title %}Page not found · SmartBike AI{% endblock %}
+
+{% block content %}
+<div class="container py-5 text-center">
+  <span class="sb-icon-tile mb-4" style="width:4rem;height:4rem;font-size:1.8rem" aria-hidden="true"><i class="bi bi-signpost-split"></i></span>
+  <p class="sb-error-code text-brand mb-2">404</p>
+  <h1 class="h3 mb-2">This page took a wrong turn</h1>
+  <p class="text-muted mx-auto mb-4" style="max-width: 28rem;">The page you're looking for doesn't exist or has moved.</p>
+  <div class="d-flex flex-wrap gap-2 justify-content-center">
+    <a class="btn btn-primary" href="{% url 'home' %}"><i class="bi bi-house me-1" aria-hidden="true"></i> Back to home</a>
+    {% if user.is_authenticated %}<a class="btn btn-soft" href="{% url 'accounts:profile' %}">My account</a>{% endif %}
+  </div>
+</div>
+{% endblock %}

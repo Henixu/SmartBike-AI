@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+
+{% block title %}My account · SmartBike AI{% endblock %}
+
+{% block content %}
+<div class="container pb-4">
+  <header class="sb-page-header">
+    <h1 class="h2 mb-1">My account</h1>
+    <p class="text-muted mb-0">Your personal details and security settings.</p>
+  </header>
+
+  <div class="row g-4">
+    <div class="col-lg-4">
+      <section class="sb-card sb-card-body text-center" aria-label="Account summary">
+        <span class="sb-avatar sb-avatar-lg mb-3">{{ user.initials }}</span>
+        <h2 class="h4 mb-1">{{ user.get_full_name|default:user.username }}</h2>
+        <p class="text-muted mb-3">@{{ user.username }}</p>
+        {% if user.is_platform_admin %}
+          <span class="sb-badge sb-badge-dark"><i class="bi bi-shield-check" aria-hidden="true"></i> {{ user.get_role_display }}</span>
+        {% else %}
+          <span class="sb-badge"><i class="bi bi-person-check" aria-hidden="true"></i> {{ user.get_role_display }}</span>
+        {% endif %}
+
+        <dl class="row g-0 mt-4 pt-4 border-top mb-0">
+          <div class="col-6 d-flex flex-column-reverse">
+            <dt class="sb-stat-label fw-normal">Rentals</dt>
+            <dd class="sb-stat-value mb-0">{{ rental_count }}</dd>
+          </div>
+          <div class="col-6 d-flex flex-column-reverse border-start">
+            <dt class="sb-stat-label fw-normal">Member since</dt>
+            <dd class="sb-stat-value mb-0" style="font-size: 1.15rem; line-height: 2.1rem">{{ user.date_joined|date:"M Y" }}</dd>
+          </div>
+        </dl>
+      </section>
+    </div>
+
+    <div class="col-lg-8 d-grid gap-4">
+      <section class="sb-card" aria-labelledby="details-title">
+        <div class="sb-card-body pb-2">
+          <div class="d-flex justify-content-between align-items-start gap-3 mb-2">
+            <div>
+              <h2 id="details-title" class="sb-card-title">Personal information</h2>
+              <p class="small text-muted mb-0">Used for your receipts and to contact you about a rental.</p>
+            </div>
+            <a class="btn btn-soft btn-sm flex-shrink-0" href="{% url 'accounts:profile_edit' %}">
+              <i class="bi bi-pencil me-1" aria-hidden="true"></i> Edit
+            </a>
+          </div>
+          <dl class="sb-dl">
+            <dt>Full name</dt><dd>{% if user.get_full_name %}{{ user.get_full_name }}{% else %}<span class="text-muted">Not set</span>{% endif %}</dd>
+            <dt>Email</dt><dd>{{ user.email }}</dd>
+            <dt>Phone</dt><dd>{% if user.phone_number %}{{ user.phone_number }}{% else %}<span class="text-muted">Not set</span> · <a href="{% url 'accounts:profile_edit' %}">Add</a>{% endif %}</dd>
+            <dt>Username</dt><dd>{{ user.username }}</dd>
+          </dl>
+        </div>
+      </section>
+
+      <section class="sb-card" aria-labelledby="security-title">
+        <div class="sb-card-body d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-3">
+          <div class="d-flex gap-3 align-items-start">
+            <span class="sb-icon-tile" aria-hidden="true"><i class="bi bi-shield-lock"></i></span>
+            <div>
+              <h2 id="security-title" class="sb-card-title">Password</h2>
+              <p class="small text-muted mb-0">
+                Last login: {% if user.last_login %}{{ user.last_login|date:"j M Y, H:i" }}{% else %}this session{% endif %}
+              </p>
+            </div>
+          </div>
+          <a class="btn btn-soft btn-sm flex-shrink-0" href="{% url 'accounts:password_change' %}">Change password</a>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+{% endblock %}

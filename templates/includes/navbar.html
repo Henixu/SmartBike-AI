@@ -1,21 +1,78 @@
-<nav class="navbar navbar-expand-lg navbar-dark bg-success">
-  <div class="container">
-    <a class="navbar-brand fw-semibold" href="{% url 'home' %}">SmartBike AI</a>
-    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav"
-            aria-controls="mainNav" aria-expanded="false" aria-label="Toggle navigation">
-      <span class="navbar-toggler-icon"></span>
-    </button>
-    <div class="collapse navbar-collapse" id="mainNav">
-      <ul class="navbar-nav ms-auto">
+{% with url_name=request.resolver_match.url_name %}
+<header class="sb-navbar sticky-top">
+  <nav class="navbar navbar-expand-lg" aria-label="Main navigation">
+    <div class="container">
+      <a class="navbar-brand sb-brand" href="{% url 'home' %}">
+        <span class="sb-brand-mark" aria-hidden="true"><i class="bi bi-bicycle"></i></span>
+        <span>SmartBike <span class="text-brand">AI</span></span>
+      </a>
+
+      <div class="d-flex align-items-center gap-2 order-lg-last">
+        <button type="button" class="sb-icon-btn" data-sb-theme-toggle aria-label="Switch theme">
+          <i class="bi bi-moon-stars sb-theme-light-icon" aria-hidden="true"></i>
+          <i class="bi bi-sun sb-theme-dark-icon" aria-hidden="true"></i>
+        </button>
+
         {% if user.is_authenticated %}
-          {% if user.is_platform_admin %}
-            <li class="nav-item"><a class="nav-link" href="{% url 'admin:index' %}">Administration</a></li>
-          {% endif %}
-          <li class="nav-item"><span class="nav-link disabled">{{ user.username }}</span></li>
+          <div class="dropdown">
+            <button class="btn btn-soft d-flex align-items-center gap-2 py-1 ps-1 pe-2" type="button"
+                    data-bs-toggle="dropdown" aria-expanded="false" aria-label="Account menu for {{ user.username }}">
+              <span class="sb-avatar">{{ user.initials }}</span>
+              <span class="d-none d-sm-inline fw-semibold">{{ user.first_name|default:user.username }}</span>
+              <i class="bi bi-chevron-down small text-muted" aria-hidden="true"></i>
+            </button>
+            <ul class="dropdown-menu dropdown-menu-end">
+              <li class="px-3 pt-2 pb-2">
+                <div class="fw-semibold">{{ user.get_full_name|default:user.username }}</div>
+                <div class="small text-muted text-truncate" style="max-width: 14rem;">{{ user.email }}</div>
+              </li>
+              <li><hr class="dropdown-divider"></li>
+              <li><a class="dropdown-item" href="{% url 'accounts:profile' %}"><i class="bi bi-person" aria-hidden="true"></i> My profile</a></li>
+              <li><a class="dropdown-item" href="{% url 'accounts:password_change' %}"><i class="bi bi-shield-lock" aria-hidden="true"></i> Password</a></li>
+              {% if user.is_staff %}
+                <li><a class="dropdown-item" href="{% url 'admin:index' %}"><i class="bi bi-speedometer2" aria-hidden="true"></i> Administration</a></li>
+              {% endif %}
+              <li><hr class="dropdown-divider"></li>
+              <li>
+                <form method="post" action="{% url 'accounts:logout' %}">
+                  {% csrf_token %}
+                  <button type="submit" class="dropdown-item"><i class="bi bi-box-arrow-right" aria-hidden="true"></i> Log out</button>
+                </form>
+              </li>
+            </ul>
+          </div>
         {% else %}
-          <li class="nav-item"><a class="nav-link" href="{% url 'admin:login' %}">Log in</a></li>
+          <a class="btn btn-link text-decoration-none fw-semibold d-none d-sm-inline-block {% if url_name == 'login' %}text-brand{% else %}text-body{% endif %}"
+             href="{% url 'accounts:login' %}">Log in</a>
+          <a class="btn btn-primary btn-sm" href="{% url 'accounts:signup' %}">Sign up</a>
         {% endif %}
-      </ul>
+
+        <button class="navbar-toggler border-0 px-2" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav"
+                aria-controls="mainNav" aria-expanded="false" aria-label="Toggle navigation">
+          <span class="navbar-toggler-icon"></span>
+        </button>
+      </div>
+
+      <div class="collapse navbar-collapse" id="mainNav">
+        <ul class="navbar-nav ms-lg-4 me-auto gap-lg-1 pt-3 pt-lg-0">
+          <li class="nav-item">
+            <a class="nav-link {% if url_name == 'home' %}active{% endif %}" href="{% url 'home' %}"
+               {% if url_name == 'home' %}aria-current="page"{% endif %}>Home</a>
+          </li>
+          {% if user.is_authenticated %}
+            <li class="nav-item">
+              <a class="nav-link {% if url_name == 'profile' or url_name == 'profile_edit' or url_name == 'password_change' %}active{% endif %}"
+                 href="{% url 'accounts:profile' %}">My account</a>
+            </li>
+            {% if user.is_staff %}
+              <li class="nav-item"><a class="nav-link" href="{% url 'admin:index' %}">Administration</a></li>
+            {% endif %}
+          {% else %}
+            <li class="nav-item d-sm-none"><a class="nav-link" href="{% url 'accounts:login' %}">Log in</a></li>
+          {% endif %}
+        </ul>
+      </div>
     </div>
-  </div>
-</nav>
+  </nav>
+</header>
+{% endwith %}

@@ -1,0 +1,6 @@
+{% comment %}Renders a whole Django form with the SmartBike design. Usage: {% include "includes/form.html" %}{% endcomment %}
+{% include "includes/form_errors.html" %}
+{% for field in form.hidden_fields %}{{ field }}{% endfor %}
+{% for field in form.visible_fields %}
+  {% include "includes/field.html" with field=field %}
+{% endfor %}
