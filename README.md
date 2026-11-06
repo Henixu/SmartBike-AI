@@ -58,6 +58,50 @@ py -3.14 -m venv .venv
    ```
 4. Open <http://127.0.0.1:8000/>, <http://127.0.0.1:8000/admin/> and <http://127.0.0.1:8000/api/health/>.
 
+Run every test (ML + database + admin) with `.venv\Scripts\python -m pytest`. Database tests create and drop a
+temporary `test_smartbike` database, so the PostgreSQL user needs the CREATEDB right.
+
+## Database (US-07)
+
+```
+accounts.User ─┬─< rentals.Reservation >── fleet.Bike >── fleet.Station
+               │          │ 0..1                │ │
+               ├─< rentals.Rental >─────────────┘ └─< fleet.MaintenanceLog
+               │      │   ├── start_station / end_station ──> fleet.Station
+               │      └── 1:1 rentals.Payment
+               └─< intelligence.DemandPrediction  (requested_by, optional)
+```
+
+| App | Model | Purpose |
+|---|---|---|
+| `accounts` | `User` | Customer or administrator (`role`) |
+| `fleet` | `Station` | Docking station: location, number of docks (simulated) |
+| `fleet` | `Bike` | Classic or electric bike, status, current station, battery, hourly rate |
+| `fleet` | `MaintenanceLog` | Issue reported on a bike, resolution date and cost |
+| `rentals` | `Reservation` | Bike held for a user at a station until `expires_at` |
+| `rentals` | `Rental` | A ride: who, which bike, from/to which station, when, price |
+| `rentals` | `Payment` | Payment of one rental: amount, method, status |
+| `intelligence` | `DemandPrediction` | Inputs sent to the ML model and the predicted rentals for that hour |
+
+Rules enforced by PostgreSQL (not only by forms), so they hold whatever writes the data:
+
+- A bike has at most one **active** reservation and one **active** rental; a user also has at most one of each.
+- A rental ends after it starts, and a completed rental has an end time. A paid payment has a payment date.
+- Only electric bikes have a battery level (0–100). Prices, amounts and station capacity can't be negative or zero.
+- Users and bikes with rental history can't be deleted (`PROTECT`): deactivate the user or retire the bike instead.
+  Deleting a station only unlinks its bikes.
+
+## Django Admin (US-08)
+
+Every model is registered at <http://127.0.0.1:8000/admin/>, with search, filters and date navigation:
+
+- **Stations** show their number of available bikes and list their bikes.
+- **Bikes** show their maintenance history inline, and have bulk actions *Mark as available* / *Send to maintenance*.
+- **Rentals** show their payment inline. Users, bikes and stations are picked with search boxes (autocomplete).
+- **Demand predictions** are read-only: they are a log of what the model answered.
+
+Only staff accounts can open the admin. Create one with `python manage.py createsuperuser`.
+
 ## Machine learning pipeline
 
 Run from the project root:

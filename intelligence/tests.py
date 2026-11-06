@@ -132,3 +132,24 @@ def test_saved_model_predicts_from_raw_records():
     rush_hour, night = predict_demand([{"datetime": "2012-07-10 08:00:00", **weather},
                                        {"datetime": "2012-07-10 04:00:00", **weather}])
     assert rush_hour > night >= 0
+
+
+# --- US-07: stored predictions -------------------------------------------------
+
+@pytest.mark.django_db
+def test_demand_prediction_round_trip_uses_local_hour():
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    from django.conf import settings
+
+    from intelligence.models import DemandPrediction
+
+    local_8am = datetime(2026, 7, 10, 8, tzinfo=ZoneInfo(settings.TIME_ZONE))
+    saved = DemandPrediction.objects.create(
+        target_datetime=local_8am, season=3, workingday=True, weather=1,
+        temp=25, atemp=28, humidity=50, windspeed=10, predicted_count=480.0, model_name="hist_gradient_boosting",
+    )
+    record = DemandPrediction.objects.get(pk=saved.pk).as_model_input()
+    assert record["datetime"].hour == 8  # stored in UTC, sent to the model in local time
+    assert add_temporal_features(pd.DataFrame([record]))[MODEL_FEATURES].notna().all().all()
