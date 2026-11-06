@@ -1,0 +1,113 @@
+{
+  "metric": "RMSLE (lower is better)",
+  "selection": "lowest mean RMSLE over 5-fold cross-validation grouped by day, on the training set",
+  "target_transform": "log1p(count) for every model, predictions back-transformed with expm1",
+  "train_rows": 8594,
+  "test_rows": 2292,
+  "best_model": "hist_gradient_boosting",
+  "best_improvement_over_baseline_test": "50.9%",
+  "ranking": [
+    "hist_gradient_boosting",
+    "random_forest",
+    "baseline_hourly_profile",
+    "ridge"
+  ],
+  "models": {
+    "baseline_hourly_profile": {
+      "cv_rmsle_mean": 0.5989,
+      "cv_rmsle_std": 0.0326,
+      "cv_rmsle_folds": [
+        0.594,
+        0.6485,
+        0.5926,
+        0.6114,
+        0.5478
+      ],
+      "test": {
+        "rmsle": 0.6226,
+        "rmse": 111.42,
+        "mae": 72.79,
+        "r2": 0.6349
+      },
+      "train": {
+        "rmsle": 0.5979,
+        "rmse": 110.82,
+        "mae": 73.42,
+        "r2": 0.622
+      },
+      "seconds": 0.1
+    },
+    "ridge": {
+      "cv_rmsle_mean": 0.816,
+      "cv_rmsle_std": 0.0069,
+      "cv_rmsle_folds": [
+        0.8177,
+        0.8033,
+        0.8147,
+        0.8221,
+        0.822
+      ],
+      "test": {
+        "rmsle": 0.8097,
+        "rmse": 135.64,
+        "mae": 87.29,
+        "r2": 0.4589
+      },
+      "train": {
+        "rmsle": 0.813,
+        "rmse": 137.07,
+        "mae": 86.99,
+        "r2": 0.4217
+      },
+      "seconds": 0.3
+    },
+    "random_forest": {
+      "cv_rmsle_mean": 0.3309,
+      "cv_rmsle_std": 0.0235,
+      "cv_rmsle_folds": [
+        0.3149,
+        0.3584,
+        0.3121,
+        0.3607,
+        0.3082
+      ],
+      "test": {
+        "rmsle": 0.3288,
+        "rmse": 43.69,
+        "mae": 25.93,
+        "r2": 0.9439
+      },
+      "train": {
+        "rmsle": 0.1635,
+        "rmse": 22.7,
+        "mae": 13.4,
+        "r2": 0.9841
+      },
+      "seconds": 6.0
+    },
+    "hist_gradient_boosting": {
+      "cv_rmsle_mean": 0.3083,
+      "cv_rmsle_std": 0.0184,
+      "cv_rmsle_folds": [
+        0.2912,
+        0.3266,
+        0.2953,
+        0.3344,
+        0.294
+      ],
+      "test": {
+        "rmsle": 0.306,
+        "rmse": 41.76,
+        "mae": 24.72,
+        "r2": 0.9487
+      },
+      "train": {
+        "rmsle": 0.1835,
+        "rmse": 28.18,
+        "mae": 16.98,
+        "r2": 0.9756
+      },
+      "seconds": 17.3
+    }
+  }
+}

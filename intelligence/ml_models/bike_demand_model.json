@@ -1,0 +1,52 @@
+{
+  "model": "hist_gradient_boosting",
+  "file": "bike_demand_model.pkl",
+  "trained_at": "2026-11-06T15:50:35+00:00",
+  "trained_on": "bike_train.csv",
+  "scores": {
+    "cv_rmsle_mean": 0.3083,
+    "test": {
+      "rmsle": 0.306,
+      "rmse": 41.76,
+      "mae": 24.72,
+      "r2": 0.9487
+    }
+  },
+  "input_columns": [
+    "datetime",
+    "season",
+    "holiday",
+    "workingday",
+    "weather",
+    "temp",
+    "atemp",
+    "humidity",
+    "windspeed"
+  ],
+  "model_features": [
+    "season",
+    "weather",
+    "holiday",
+    "workingday",
+    "is_weekend",
+    "temp",
+    "atemp",
+    "humidity",
+    "windspeed",
+    "hour",
+    "month",
+    "year",
+    "weekday",
+    "hour_sin",
+    "hour_cos",
+    "month_sin",
+    "month_cos"
+  ],
+  "output": "predicted rentals per hour (count)",
+  "versions": {
+    "scikit-learn": "1.9.1",
+    "joblib": "1.6.0",
+    "numpy": "2.5.4",
+    "pandas": "3.0.6"
+  }
+}
