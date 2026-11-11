@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+
+{% block title %}Access denied · SmartBike AI{% endblock %}
+
+{% block content %}
+<div class="container py-5 text-center">
+  <span class="sb-icon-tile mb-4" style="width:4rem;height:4rem;font-size:1.8rem" aria-hidden="true"><i class="bi bi-shield-lock"></i></span>
+  <p class="sb-error-code text-brand mb-2">403</p>
+  <h1 class="h3 mb-2">This area is for administrators</h1>
+  <p class="text-muted mx-auto mb-4" style="max-width: 28rem;">Your account doesn't have access to this page. If you think it should, contact a SmartBike administrator.</p>
+  <div class="d-flex flex-wrap gap-2 justify-content-center">
+    <a class="btn btn-primary" href="{% url 'home' %}"><i class="bi bi-house me-1" aria-hidden="true"></i> Back to home</a>
+    <a class="btn btn-soft" href="{% url 'fleet:station_list' %}">See stations</a>
+  </div>
+</div>
+{% endblock %}

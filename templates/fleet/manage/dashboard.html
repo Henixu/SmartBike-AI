@@ -1,0 +1,112 @@
+{% extends "fleet/manage/base.html" %}
+{% load smartbike %}
+
+{% block title %}Fleet management · SmartBike AI{% endblock %}
+{% block heading %}Fleet management{% endblock %}
+{% block actions %}
+  <a class="btn btn-soft" href="{% url 'fleet:bike_create' %}"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i> New bike</a>
+  <a class="btn btn-primary" href="{% url 'fleet:station_create' %}"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i> New station</a>
+{% endblock %}
+
+{% block manage_content %}
+<section aria-label="Fleet in numbers" class="row g-3 mb-4">
+  <div class="col-6 col-md-4 col-xl-2">
+    <div class="sb-card sb-kpi d-flex flex-column-reverse">
+      <span class="sb-stat-label">Stations open</span>
+      <span class="sb-stat-value">{{ station_active }}<span class="text-muted fs-6 fw-semibold"> / {{ station_total }}</span></span>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-2">
+    <div class="sb-card sb-kpi d-flex flex-column-reverse">
+      <span class="sb-stat-label">Bikes in fleet</span>
+      <span class="sb-stat-value">{{ bike_total }}</span>
+    </div>
+  </div>
+  {% for status, count in status_cards %}
+    {% if status.value != "RESERVED" and status.value != "RETIRED" %}
+    <div class="col-6 col-md-4 col-xl-2">
+      <a class="sb-card sb-card-link sb-kpi d-flex flex-column-reverse" href="{% url 'fleet:bike_list' %}?status={{ status.value }}">
+        <span class="sb-stat-label"><span class="sb-status sb-status-{{ status.value }}">{{ status.label }}</span></span>
+        <span class="sb-stat-value mb-1">{{ count }}</span>
+      </a>
+    </div>
+    {% endif %}
+  {% endfor %}
+  <div class="col-6 col-md-4 col-xl-2">
+    <a class="sb-card sb-card-link sb-kpi d-flex flex-column-reverse" href="{% url 'fleet:bike_list' %}?bike_type=ELECTRIC">
+      <span class="sb-stat-label">Battery under {{ low_battery_threshold }}%</span>
+      <span class="sb-stat-value {% if low_battery %}text-danger{% endif %}">{{ low_battery }}</span>
+    </a>
+  </div>
+</section>
+
+{% if undocked_idle %}
+  <div class="alert alert-warning sb-alert" role="status">
+    <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>
+    <div>{{ undocked_idle }} bike{{ undocked_idle|pluralize }} marked “Available” but not docked at any station. Customers can't book them.
+      <a href="{% url 'fleet:bike_list' %}?status=AVAILABLE">Review</a></div>
+  </div>
+{% endif %}
+
+<section class="sb-card" aria-labelledby="stations-title">
+  <div class="sb-card-body pb-3 d-flex justify-content-between align-items-center">
+    <div>
+      <h2 id="stations-title" class="sb-card-title">Stations</h2>
+      <p class="small text-muted mb-0">Occupancy and bikes free for the next 30 minutes.</p>
+    </div>
+  </div>
+  {% if stations %}
+  <div class="table-responsive">
+    <table class="table sb-table">
+      <thead>
+        <tr>
+          <th scope="col">Station</th>
+          <th scope="col" style="min-width: 12rem">Docks used</th>
+          <th scope="col" class="text-end">Free now</th>
+          <th scope="col" class="text-end">Free docks</th>
+          <th scope="col">Status</th>
+          <th scope="col" class="text-end"><span class="visually-hidden">Actions</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for station in stations %}
+          {% with used=station.docked|percent_of:station.capacity %}
+          <tr>
+            <td>
+              <a class="fw-semibold text-body text-decoration-none" href="{% url 'fleet:station_detail' station.pk %}">{{ station.name }}</a>
+              <div class="small text-muted text-truncate" style="max-width: 18rem">{{ station.address }}</div>
+            </td>
+            <td>
+              <div class="d-flex align-items-center gap-2">
+                <div class="sb-meter flex-grow-1 {% if used >= 90 %}sb-meter-danger{% elif used >= 75 %}sb-meter-warn{% endif %}"
+                     role="progressbar" aria-label="Docks used at {{ station.name }}" aria-valuenow="{{ used }}" aria-valuemin="0" aria-valuemax="100">
+                  <span style="width: {{ used }}%"></span>
+                </div>
+                <span class="small text-muted text-nowrap">{{ station.docked }}/{{ station.capacity }}</span>
+              </div>
+            </td>
+            <td class="text-end">
+              <span class="sb-avail {% if station.available >= 3 %}sb-avail-good{% elif station.available %}sb-avail-low{% else %}sb-avail-none{% endif %}">{{ station.available }}</span>
+            </td>
+            <td class="text-end">{{ station.free_docks }}</td>
+            <td>{% if station.is_active %}<span class="sb-status sb-status-AVAILABLE">Open</span>{% else %}<span class="sb-status sb-status-RETIRED">Closed</span>{% endif %}</td>
+            <td class="text-end text-nowrap">
+              <a class="btn btn-soft btn-sm" href="{% url 'fleet:bike_list' %}?station={{ station.pk }}" aria-label="Bikes at {{ station.name }}"><i class="bi bi-bicycle" aria-hidden="true"></i></a>
+              <a class="btn btn-soft btn-sm" href="{% url 'fleet:station_edit' station.pk %}">Edit</a>
+            </td>
+          </tr>
+          {% endwith %}
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+    <div class="sb-empty pt-0">
+      <span class="sb-icon-tile" aria-hidden="true"><i class="bi bi-geo-alt"></i></span>
+      <h3 class="h5">No stations yet</h3>
+      <p class="text-muted">Create your first station, or load the simulated Tunis network with <code>python manage.py seed_fleet</code>.</p>
+      <a class="btn btn-primary" href="{% url 'fleet:station_create' %}">New station</a>
+    </div>
+  {% endif %}
+</section>
+{% endblock %}

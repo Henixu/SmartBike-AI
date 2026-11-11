@@ -56,7 +56,21 @@ py -3.14 -m venv .venv
    .venv\Scripts\python manage.py createsuperuser
    .venv\Scripts\python manage.py runserver
    ```
-4. Open <http://127.0.0.1:8000/>, <http://127.0.0.1:8000/admin/> and <http://127.0.0.1:8000/api/health/>.
+4. Optional, load the demo (stations in Tunis, bikes, demo accounts, reservations, rentals, payments,
+   maintenance, ML predictions):
+   ```powershell
+   .venv\Scripts\python manage.py seed_demo           # --reset to rebuild the demo activity
+   ```
+   `seed_fleet` alone creates only the 12 stations and their bikes. Both commands can be re-run safely.
+5. Open <http://127.0.0.1:8000/>, <http://127.0.0.1:8000/admin/> and <http://127.0.0.1:8000/api/health/>.
+
+**Demo accounts** (created by `seed_demo`; log in with the email or the username):
+
+| Role | Email | Username | Password |
+|---|---|---|---|
+| Administrator | `demo.admin@smartbike.test` | `demo_admin` | `SmartBike-Admin-2026` |
+| Customer (Amira, has reservations in every state) | `demo.customer@smartbike.test` | `demo_customer` | `SmartBike-Rider-2026` |
+| Customers (rental history, a ride in progress) | `youssef@smartbike.test`, `ines@smartbike.test` | `demo_youssef`, `demo_ines` | `SmartBike-Rider-2026` |
 
 Run every test (ML + database + admin) with `.venv\Scripts\python -m pytest`. Database tests create and drop a
 temporary `test_smartbike` database, so the PostgreSQL user needs the CREATEDB right.
@@ -93,14 +107,16 @@ accounts.User ─┬─< rentals.Reservation >── fleet.Bike >── fleet.St
 | `fleet` | `Station` | Docking station: location, number of docks (simulated) |
 | `fleet` | `Bike` | Classic or electric bike, status, current station, battery, hourly rate |
 | `fleet` | `MaintenanceLog` | Issue reported on a bike, resolution date and cost |
-| `rentals` | `Reservation` | Bike held for a user at a station until `expires_at` |
+| `rentals` | `Reservation` | Bike booked by a user at a station for a time slot (`start_at` → `end_at`), with its estimated price |
 | `rentals` | `Rental` | A ride: who, which bike, from/to which station, when, price |
 | `rentals` | `Payment` | Payment of one rental: amount, method, status |
 | `intelligence` | `DemandPrediction` | Inputs sent to the ML model and the predicted rentals for that hour |
 
 Rules enforced by PostgreSQL (not only by forms), so they hold whatever writes the data:
 
-- A bike has at most one **active** reservation and one **active** rental; a user also has at most one of each.
+- **No double booking**: confirmed reservations of the same bike (or of the same user) can't overlap in time. This is a
+  PostgreSQL exclusion constraint on the time range (`btree_gist`), so it holds even when two people book at once.
+- A bike has at most one **active** rental, and a user rides one bike at a time.
 - A rental ends after it starts, and a completed rental has an end time. A paid payment has a payment date.
 - Only electric bikes have a battery level (0–100). Prices, amounts and station capacity can't be negative or zero.
 - Users and bikes with rental history can't be deleted (`PROTECT`): deactivate the user or retire the bike instead.
@@ -147,6 +163,42 @@ Only administrators can open the admin (see roles below). Create the first one w
   superuser, and can't demote, deactivate or delete their own account.
 - Deactivated users can't log in and lose all permissions. Prefer deactivating to deleting: users with rentals are
   protected from deletion.
+
+## Stations and fleet (US-12 → US-14)
+
+| URL | Page | Access |
+|---|---|---|
+| `/fleet/stations/` | Map (Leaflet + OpenStreetMap) and list of open stations, bikes free now by type, name filter | Everyone |
+| `/fleet/stations/<id>/` | Station: location, free docks, bikes available now (battery, price), "Book a bike here" | Everyone |
+| `/fleet/manage/` | Fleet overview: bikes by status, low batteries, occupancy of every station | Administrators |
+| `/fleet/manage/stations/new/`, `…/<id>/edit/`, `…/<id>/delete/` | Create, update, delete a station | Administrators |
+| `/fleet/manage/bikes/` | Bikes with filters (code, status, type, station), status changed straight from the list | Administrators |
+| `/fleet/manage/bikes/new/`, `…/<id>/edit/`, `…/<id>/delete/` | Add, update, delete a bike | Administrators |
+
+- "Available now" means docked at an open station, in service, and not booked for the next 30 minutes.
+- Fleet rules checked by the forms: a station can't hold more bikes than its capacity (and its capacity can't drop
+  below the bikes docked there); only electric bikes have a battery; an available bike must be docked, a bike in use
+  can't be.
+- Stations or bikes with reservations or rentals can't be deleted: close the station or retire the bike instead.
+- Customers get a 403 page on management pages; visitors are sent to the login page.
+
+## Reservations (US-15 → US-17)
+
+| URL | Page | Access |
+|---|---|---|
+| `/rentals/search/` | Search by station (or all), date, start time, duration (30 min → 24 h) and bike type | Everyone |
+| `/rentals/reserve/<bike>/?date=…&time=…&duration=…` | Booking summary with the estimated price, then confirm | Logged in |
+| `/rentals/reservations/` | My reservations: upcoming / past & cancelled | Logged in |
+| `/rentals/reservations/<id>/cancel/` | Confirm the cancellation of one of your reservations | Owner only |
+
+- A bike is offered for a slot only if it is free for the **whole** slot. Searching all stations shows a preview
+  (up to 4 bikes, both types) per station with a "See all" link.
+- **Estimated price** = hourly rate × booked time (e.g. 1 h 30 at 1.50 TND/h = 2.25 TND). Currency: `SMARTBIKE_CURRENCY`
+  (default TND).
+- Bookings open up to 30 days ahead; times in the past are refused.
+- **Cancellation** is free until 30 minutes before the start (`Reservation.CANCELLATION_DEADLINE`). Someone else's
+  reservation answers 404.
+- Booking rules live in `rentals/services.py` (shared by the pages and the tests).
 
 ## Machine learning pipeline
 

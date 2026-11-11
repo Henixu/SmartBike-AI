@@ -5,12 +5,13 @@ from .models import Payment, Rental, Reservation
 
 @admin.register(Reservation)
 class ReservationAdmin(admin.ModelAdmin):
-    list_display = ("id", "user", "bike", "station", "status", "created_at", "expires_at")
+    list_display = ("id", "user", "bike", "station", "start_at", "end_at", "estimated_price", "status", "created_at")
     list_filter = ("status", "station")
     search_fields = ("user__username", "user__email", "bike__code")
     autocomplete_fields = ("user", "bike", "station")
     list_select_related = ("user", "bike", "station")
-    date_hierarchy = "created_at"
+    readonly_fields = ("created_at", "cancelled_at")
+    date_hierarchy = "start_at"
 
 
 class PaymentInline(admin.StackedInline):

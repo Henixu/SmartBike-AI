@@ -1,0 +1,73 @@
+{% extends "fleet/manage/base.html" %}
+
+{% block title %}{% if object %}Edit {{ object.name }}{% else %}New station{% endif %} · SmartBike AI{% endblock %}
+{% block breadcrumb %}
+<nav aria-label="breadcrumb">
+  <ol class="breadcrumb sb-breadcrumb mb-2">
+    <li class="breadcrumb-item"><a href="{% url 'fleet:manage' %}">Fleet</a></li>
+    <li class="breadcrumb-item active" aria-current="page">{% if object %}{{ object.name }}{% else %}New station{% endif %}</li>
+  </ol>
+</nav>
+{% endblock %}
+{% block heading %}{% if object %}Edit station{% else %}New station{% endif %}{% endblock %}
+{% block subtitle %}{% if object %}{{ object.name }}{% else %}Add a docking station to the network.{% endif %}{% endblock %}
+{% block actions %}
+  {% if object %}<a class="btn btn-soft" href="{% url 'fleet:station_detail' object.pk %}"><i class="bi bi-eye me-1" aria-hidden="true"></i> View as customer</a>{% endif %}
+{% endblock %}
+
+{% block manage_content %}
+<div class="row g-4">
+  <div class="col-lg-7">
+    <form method="post" class="sb-card sb-card-body" novalidate data-sb-submit-once>
+      {% csrf_token %}
+      {% include "includes/form_errors.html" %}
+      {% include "includes/field.html" with field=form.name %}
+      {% include "includes/field.html" with field=form.address %}
+      <div class="row gx-3">
+        <div class="col-sm-6">{% include "includes/field.html" with field=form.latitude %}</div>
+        <div class="col-sm-6">{% include "includes/field.html" with field=form.longitude %}</div>
+      </div>
+      {% include "includes/field.html" with field=form.capacity %}
+      <div class="form-check form-switch mb-1">
+        {{ form.is_active }}
+        <label class="form-check-label fw-semibold" for="{{ form.is_active.id_for_label }}">{{ form.is_active.label }}</label>
+      </div>
+      <p class="form-text mt-0 mb-3">{{ form.is_active.help_text }}</p>
+      <div class="d-flex flex-column-reverse flex-sm-row justify-content-between gap-2 pt-3 border-top">
+        {% if object %}
+          <a class="btn btn-outline-danger" href="{% url 'fleet:station_delete' object.pk %}"><i class="bi bi-trash me-1" aria-hidden="true"></i> Delete</a>
+        {% else %}<span></span>{% endif %}
+        <div class="d-flex flex-column-reverse flex-sm-row gap-2">
+          <a class="btn btn-soft" href="{% url 'fleet:manage' %}">Cancel</a>
+          <button type="submit" class="btn btn-primary">{% if object %}Save changes{% else %}Create station{% endif %}</button>
+        </div>
+      </div>
+    </form>
+  </div>
+
+  {% if object %}
+  <div class="col-lg-5">
+    <section class="sb-card sb-card-body" aria-labelledby="docked-title">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2 id="docked-title" class="sb-card-title mb-0">Docked bikes <span class="text-muted fw-normal">({{ docked_bikes|length }}/{{ object.capacity }})</span></h2>
+        <a class="btn btn-soft btn-sm" href="{% url 'fleet:bike_create' %}?station={{ object.pk }}"><i class="bi bi-plus-lg" aria-hidden="true"></i> Add</a>
+      </div>
+      {% if docked_bikes %}
+        <ul class="list-unstyled mb-0 d-grid gap-2" style="max-height: 24rem; overflow:auto">
+          {% for bike in docked_bikes %}
+            <li class="d-flex justify-content-between align-items-center">
+              <a class="text-body text-decoration-none fw-semibold" href="{% url 'fleet:bike_edit' bike.pk %}">
+                <i class="bi {% if bike.bike_type == 'ELECTRIC' %}bi-lightning-charge{% else %}bi-bicycle{% endif %} text-muted me-1" aria-hidden="true"></i>{{ bike.code }}
+              </a>
+              <span class="sb-status sb-status-{{ bike.status }}">{{ bike.get_status_display }}</span>
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="text-muted mb-0">No bike is docked here.</p>
+      {% endif %}
+    </section>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

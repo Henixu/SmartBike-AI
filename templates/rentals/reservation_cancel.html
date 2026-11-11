@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% load smartbike %}
+
+{% block title %}Cancel reservation · SmartBike AI{% endblock %}
+
+{% block content %}
+<div class="container pb-4">
+  <div class="mx-auto" style="max-width: 40rem;">
+    <header class="sb-page-header">
+      <nav aria-label="breadcrumb">
+        <ol class="breadcrumb sb-breadcrumb mb-2">
+          <li class="breadcrumb-item"><a href="{% url 'rentals:reservation_list' %}">My reservations</a></li>
+          <li class="breadcrumb-item active" aria-current="page">Cancel</li>
+        </ol>
+      </nav>
+      <h1 class="h2 mb-1">Cancel this reservation?</h1>
+      <p class="text-muted mb-0">The bike will be free again for other riders. You won't be charged.</p>
+    </header>
+
+    <form method="post" class="sb-card sb-card-body" data-sb-submit-once>
+      {% csrf_token %}
+      <dl class="sb-summary mb-4">
+        <dt>Bike</dt><dd>{{ reservation.bike.code }} · {{ reservation.bike.get_bike_type_display }}</dd>
+        <dt>Station</dt><dd>{{ reservation.station.name }}</dd>
+        <dt>When</dt><dd>{{ reservation.start_at|date:"D j M" }}, {{ reservation.start_at|time:"H:i" }} → {{ reservation.end_at|time:"H:i" }}</dd>
+        <dt>Estimated price</dt><dd>{{ reservation.estimated_price|money }}</dd>
+      </dl>
+      <div class="d-flex flex-column-reverse flex-sm-row justify-content-end gap-2 pt-3 border-top">
+        <a class="btn btn-soft" href="{% url 'rentals:reservation_list' %}">Keep my reservation</a>
+        <button type="submit" class="btn btn-danger">Yes, cancel it</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,58 @@
+{% extends "fleet/manage/base.html" %}
+
+{% block title %}{% if object %}Edit {{ object.code }}{% else %}New bike{% endif %} · SmartBike AI{% endblock %}
+{% block breadcrumb %}
+<nav aria-label="breadcrumb">
+  <ol class="breadcrumb sb-breadcrumb mb-2">
+    <li class="breadcrumb-item"><a href="{% url 'fleet:bike_list' %}">Bikes</a></li>
+    <li class="breadcrumb-item active" aria-current="page">{% if object %}{{ object.code }}{% else %}New bike{% endif %}</li>
+  </ol>
+</nav>
+{% endblock %}
+{% block heading %}{% if object %}Edit bike {{ object.code }}{% else %}New bike{% endif %}{% endblock %}
+{% block subtitle %}{% if object %}Status, location, battery and price.{% else %}Add a bike to the fleet.{% endif %}{% endblock %}
+
+{% block manage_content %}
+<div class="row">
+  <div class="col-lg-7">
+    <form method="post" class="sb-card sb-card-body" novalidate data-sb-submit-once>
+      {% csrf_token %}
+      {% include "includes/form_errors.html" %}
+      <div class="row gx-3">
+        <div class="col-sm-6">{% include "includes/field.html" with field=form.code %}</div>
+        <div class="col-sm-6">{% include "includes/field.html" with field=form.bike_type %}</div>
+      </div>
+      <div class="row gx-3">
+        <div class="col-sm-6">{% include "includes/field.html" with field=form.status %}</div>
+        <div class="col-sm-6">{% include "includes/field.html" with field=form.station %}</div>
+      </div>
+      <div class="row gx-3">
+        <div class="col-sm-6" id="battery-field">{% include "includes/field.html" with field=form.battery_level %}</div>
+        <div class="col-sm-6">{% include "includes/field.html" with field=form.hourly_rate %}</div>
+      </div>
+      <div class="d-flex flex-column-reverse flex-sm-row justify-content-between gap-2 pt-3 border-top">
+        {% if object %}
+          <a class="btn btn-outline-danger" href="{% url 'fleet:bike_delete' object.pk %}"><i class="bi bi-trash me-1" aria-hidden="true"></i> Delete</a>
+        {% else %}<span></span>{% endif %}
+        <div class="d-flex flex-column-reverse flex-sm-row gap-2">
+          <a class="btn btn-soft" href="{% url 'fleet:bike_list' %}">Cancel</a>
+          <button type="submit" class="btn btn-primary">{% if object %}Save changes{% else %}Add bike{% endif %}</button>
+        </div>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  /* The battery only makes sense for electric bikes: show the field only for them. */
+  (function () {
+    var type = document.getElementById("id_bike_type"), field = document.getElementById("battery-field");
+    if (!type || !field) return;
+    function sync() { field.hidden = type.value !== "ELECTRIC"; if (field.hidden) field.querySelector("input").value = ""; }
+    type.addEventListener("change", sync);
+    if (!field.querySelector(".is-invalid")) sync();
+  })();
+</script>
+{% endblock %}

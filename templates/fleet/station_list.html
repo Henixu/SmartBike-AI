@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+
+{% block title %}Stations · SmartBike AI{% endblock %}
+{% block extra_head %}
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+{% endblock %}
+
+{% block content %}
+<div class="container pb-4">
+  <header class="sb-page-header d-flex flex-column flex-md-row justify-content-between align-items-md-end gap-3">
+    <div>
+      <h1 class="h2 mb-1">Stations</h1>
+      <p class="text-muted mb-0">
+        {{ stations|length }} station{{ stations|length|pluralize }} ·
+        <strong class="text-body">{{ total_available }}</strong> bike{{ total_available|pluralize }} free for the next {{ window_minutes }} minutes
+      </p>
+    </div>
+    <a class="btn btn-primary" href="{% url 'rentals:search' %}"><i class="bi bi-search me-1" aria-hidden="true"></i> Find a bike for later</a>
+  </header>
+
+  {% if stations %}
+  <div class="row g-4">
+    <div class="col-lg-7 order-lg-2">
+      <div id="station-map" class="sb-map sb-map-sticky" role="region" aria-label="Map of stations"></div>
+      <p class="small text-muted mt-2 mb-0">
+        <span class="sb-avail sb-avail-good">3+</span>
+        <span class="sb-avail sb-avail-low">1–2</span>
+        <span class="sb-avail sb-avail-none">0</span>
+        <span class="ms-1">bikes free now</span>
+      </p>
+    </div>
+
+    <div class="col-lg-5 order-lg-1">
+      <label class="visually-hidden" for="station-filter">Filter stations</label>
+      <div class="position-relative mb-3">
+        <i class="bi bi-search position-absolute text-muted" style="left:.9rem;top:50%;transform:translateY(-50%)" aria-hidden="true"></i>
+        <input id="station-filter" type="search" class="form-control ps-5" placeholder="Filter by name" autocomplete="off">
+      </div>
+
+      {% for station in stations %}
+        <a class="sb-card sb-card-link sb-station" href="{% url 'fleet:station_detail' station.pk %}"
+           data-station-name="{{ station.name|lower }}" data-station-lat="{{ station.latitude|stringformat:'s' }}" data-station-lng="{{ station.longitude|stringformat:'s' }}">
+          <div class="d-flex justify-content-between align-items-start gap-3">
+            <div class="min-w-0">
+              <h2 class="sb-station-title text-truncate">{{ station.name }}</h2>
+              <p class="small text-muted mb-2 text-truncate"><i class="bi bi-geo-alt me-1" aria-hidden="true"></i>{{ station.address|default:"Address not set" }}</p>
+            </div>
+            <span class="sb-avail {% if station.available >= 3 %}sb-avail-good{% elif station.available %}sb-avail-low{% else %}sb-avail-none{% endif %}">
+              {{ station.available }} free
+            </span>
+          </div>
+          <div class="d-flex flex-wrap gap-3">
+            <span class="sb-type-count"><i class="bi bi-bicycle" aria-hidden="true"></i><strong>{{ station.available_classic }}</strong> classic</span>
+            <span class="sb-type-count"><i class="bi bi-lightning-charge" aria-hidden="true"></i><strong>{{ station.available_electric }}</strong> electric</span>
+            <span class="sb-type-count ms-auto"><i class="bi bi-p-square" aria-hidden="true"></i>{{ station.docked }}/{{ station.capacity }} docks used</span>
+          </div>
+        </a>
+      {% endfor %}
+      <div id="station-filter-empty" class="sb-card sb-empty" hidden>
+        <p class="mb-0 text-muted">No station matches this name.</p>
+      </div>
+    </div>
+  </div>
+  {% else %}
+    <div class="sb-card sb-empty">
+      <span class="sb-icon-tile" aria-hidden="true"><i class="bi bi-geo-alt"></i></span>
+      <h2 class="h5">No stations yet</h2>
+      <p class="text-muted mb-0">Stations will appear here as soon as the network opens.</p>
+    </div>
+  {% endif %}
+</div>
+{{ map_points|json_script:"station-points" }}
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+{% load static %}<script src="{% static 'js/stations-map.js' %}"></script>
+{% endblock %}

@@ -1,0 +1,30 @@
+{% load smartbike %}
+<article class="sb-card sb-booking {% if new_id == reservation.pk|stringformat:'s' %}is-new{% endif %}" id="reservation-{{ reservation.pk }}">
+  <div class="sb-date" aria-hidden="true">
+    <span class="month">{{ reservation.start_at|date:"M" }}</span>
+    <span class="day">{{ reservation.start_at|date:"j" }}</span>
+    <span class="weekday">{{ reservation.start_at|date:"D" }}</span>
+  </div>
+  <div class="flex-grow-1 min-w-0">
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+      <h3 class="h6 mb-0">{{ reservation.start_at|time:"H:i" }} → {{ reservation.end_at|time:"H:i" }}
+        <span class="visually-hidden">on {{ reservation.start_at|date:"l j F" }}</span></h3>
+      {% with status=reservation.display_status %}
+        <span class="sb-status sb-status-{% if status == 'Finished' %}FINISHED{% elif status == 'In progress' %}RESERVED{% else %}{{ reservation.status }}{% endif %}">{{ status }}</span>
+      {% endwith %}
+    </div>
+    <p class="mb-0 text-muted small text-truncate">
+      <i class="bi bi-geo-alt me-1" aria-hidden="true"></i><a class="text-reset" href="{% url 'fleet:station_detail' reservation.station_id %}">{{ reservation.station.name }}</a>
+      · <i class="bi {% if reservation.bike.bike_type == 'ELECTRIC' %}bi-lightning-charge{% else %}bi-bicycle{% endif %} ms-1 me-1" aria-hidden="true"></i>{{ reservation.bike.code }}
+      · {{ reservation.duration|duration }}
+    </p>
+  </div>
+  <div class="text-end ms-auto">
+    <div class="fw-bold">{{ reservation.estimated_price|money }}</div>
+    {% if reservation.can_be_cancelled %}
+      <a class="btn btn-link btn-sm text-danger px-0" href="{% url 'rentals:reservation_cancel' reservation.pk %}">Cancel</a>
+    {% elif reservation.is_upcoming %}
+      <span class="small text-muted">Can't be cancelled</span>
+    {% endif %}
+  </div>
+</article>
