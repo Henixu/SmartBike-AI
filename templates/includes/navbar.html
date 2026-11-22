@@ -31,6 +31,7 @@
               <li><a class="dropdown-item" href="{% url 'accounts:password_change' %}"><i class="bi bi-shield-lock" aria-hidden="true"></i> Password</a></li>
               {% if user.is_staff %}
                 <li><a class="dropdown-item" href="{% url 'admin:index' %}"><i class="bi bi-speedometer2" aria-hidden="true"></i> Administration</a></li>
+                <li><a class="dropdown-item" href="{% url 'rentals:manage_payments' %}"><i class="bi bi-credit-card" aria-hidden="true"></i> Payments</a></li>
               {% endif %}
               <li><hr class="dropdown-divider"></li>
               <li>
@@ -66,6 +67,11 @@
             </li>
             {% if user.is_staff %}
               <li class="nav-item"><a class="nav-link" href="{% url 'admin:index' %}">Administration</a></li>
+              <li class="nav-item">
+                <a class="nav-link {% if url_name == 'manage_payments' %}active{% endif %}"
+                   href="{% url 'rentals:manage_payments' %}"
+                   {% if url_name == 'manage_payments' %}aria-current="page"{% endif %}>Payments</a>
+              </li>
             {% endif %}
           {% else %}
             <li class="nav-item d-sm-none"><a class="nav-link" href="{% url 'accounts:login' %}">Log in</a></li>

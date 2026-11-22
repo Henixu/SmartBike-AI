@@ -5,6 +5,7 @@ from decimal import Decimal
 import pytest
 from django.db import IntegrityError
 from django.db.models import ProtectedError
+from django.urls import reverse
 from django.utils import timezone
 
 from accounts.models import User
@@ -252,3 +253,97 @@ def test_paid_reservation_cancelled_too_late_is_not_refunded(reservation):
     cancelled_reservation.refresh_from_db()
     assert cancelled_reservation.status == Reservation.Status.CANCELLED
     assert payment.status == Payment.Status.PAID
+
+
+def test_payment_records_redirect_visitors_to_login(client):
+    response = client.get(reverse("rentals:manage_payments"))
+
+    assert response.status_code == 302
+    assert response.url.startswith(reverse("accounts:login"))
+
+
+def test_payment_records_forbid_customers(client, user):
+    client.force_login(user)
+
+    response = client.get(reverse("rentals:manage_payments"))
+
+    assert response.status_code == 403
+
+
+def test_admin_can_filter_payment_records_and_view_totals(client, reservation, station):
+    admin = User.objects.create_user(
+        username="payments-admin",
+        email="payments-admin@example.com",
+        password="x-Strong-pass-1",
+        role=User.Role.ADMIN,
+    )
+    client.force_login(admin)
+
+    paid = Payment.objects.create(
+        reservation=reservation,
+        amount=Decimal("8.50"),
+        method=Payment.Method.CARD,
+        status=Payment.Status.PAID,
+        transaction_reference="SBX-PAID-001",
+        paid_at=timezone.now(),
+    )
+
+    second_user = make_user("failed-customer")
+    second_bike = Bike.objects.create(code="SB-0002", station=station)
+    failed_reservation = Reservation.objects.create(
+        user=second_user,
+        bike=second_bike,
+        station=station,
+        expires_at=timezone.now() + timedelta(minutes=15),
+    )
+    failed = Payment.objects.create(
+        reservation=failed_reservation,
+        amount=Decimal("3.00"),
+        method=Payment.Method.WALLET,
+        status=Payment.Status.FAILED,
+        transaction_reference="SBX-FAILED-001",
+    )
+    Payment.objects.filter(pk=failed.pk).update(
+        created_at=timezone.now() - timedelta(days=2),
+    )
+    paid.refresh_from_db()
+    failed.refresh_from_db()
+
+    response = client.get(
+        reverse("rentals:manage_payments"),
+        {
+            "status": Payment.Status.FAILED,
+            "date_from": (timezone.localdate() - timedelta(days=1)).isoformat(),
+            "date_to": timezone.localdate().isoformat(),
+            "customer": "failed-customer",
+        },
+    )
+
+    assert response.status_code == 200
+    assert list(response.context["payments"]) == []
+    assert response.context["revenue"] == Decimal("8.50")
+    assert response.context["failed_count"] == 1
+    assert b"Total revenue (paid)" in response.content
+
+    response = client.get(
+        reverse("rentals:manage_payments"),
+        {"status": Payment.Status.FAILED, "customer": "failed-customer"},
+    )
+    assert response.status_code == 200
+    assert list(response.context["payments"]) == [failed]
+    assert b"SBX-FAILED-001" in response.content
+
+
+def test_admin_navigation_includes_payment_records(client):
+    admin = User.objects.create_user(
+        username="navigation-admin",
+        email="navigation-admin@example.com",
+        password="x-Strong-pass-1",
+        role=User.Role.ADMIN,
+    )
+    client.force_login(admin)
+
+    response = client.get(reverse("home"))
+
+    assert response.status_code == 200
+    assert reverse("rentals:manage_payments").encode() in response.content

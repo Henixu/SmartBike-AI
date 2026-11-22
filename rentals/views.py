@@ -1,10 +1,12 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied
 from django.db import transaction
+from django.db.models import Q, Sum
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 
-from .forms import PaymentForm
+from .forms import PaymentForm, PaymentRecordFilterForm
 from .models import Payment, Reservation
 from .payments import process_card_payment
 from .services import (
@@ -12,6 +14,54 @@ from .services import (
     expire_unpaid_reservations,
     fail_reservation_payment,
 )
+
+
+@login_required
+def manage_payments(request):
+    if not request.user.is_platform_admin:
+        raise PermissionDenied
+
+    filter_form = PaymentRecordFilterForm(request.GET or None)
+    payments = Payment.objects.select_related(
+        "reservation__user",
+        "rental__user",
+    )
+    if filter_form.is_valid():
+        filters = filter_form.cleaned_data
+        if filters["status"]:
+            payments = payments.filter(status=filters["status"])
+        if filters["date_from"]:
+            payments = payments.filter(created_at__date__gte=filters["date_from"])
+        if filters["date_to"]:
+            payments = payments.filter(created_at__date__lte=filters["date_to"])
+        if filters["customer"]:
+            customer = filters["customer"].strip()
+            payments = payments.filter(
+                Q(reservation__user__username__icontains=customer)
+                | Q(reservation__user__email__icontains=customer)
+                | Q(reservation__user__first_name__icontains=customer)
+                | Q(reservation__user__last_name__icontains=customer)
+                | Q(rental__user__username__icontains=customer)
+                | Q(rental__user__email__icontains=customer)
+                | Q(rental__user__first_name__icontains=customer)
+                | Q(rental__user__last_name__icontains=customer)
+            )
+
+    revenue = (
+        Payment.objects.filter(status=Payment.Status.PAID).aggregate(total=Sum("amount"))["total"]
+        or 0
+    )
+    failed_count = Payment.objects.filter(status=Payment.Status.FAILED).count()
+    return render(
+        request,
+        "rentals/manage_payments.html",
+        {
+            "filter_form": filter_form,
+            "payments": payments,
+            "revenue": revenue,
+            "failed_count": failed_count,
+        },
+    )
 
 
 @login_required
