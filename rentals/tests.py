@@ -11,6 +11,7 @@ from accounts.models import User
 from fleet.models import Bike, Station
 
 from .models import Payment, Rental, Reservation
+from .payments import normalize_card_number, process_card_payment
 
 pytestmark = pytest.mark.django_db
 
@@ -103,3 +104,70 @@ def test_history_protects_users_and_bikes(user, bike, station):
         user.delete()
     with pytest.raises(ProtectedError):
         bike.delete()
+
+
+@pytest.fixture
+def reservation(user, bike, station):
+    return Reservation.objects.create(
+        user=user,
+        bike=bike,
+        station=station,
+        expires_at=timezone.now() + timedelta(minutes=15),
+    )
+
+
+def test_sandbox_accepts_only_the_test_card():
+    assert normalize_card_number("4242 4242 4242 4242") == "4242424242424242"
+    assert process_card_payment("4242 4242 4242 4242").success is True
+    assert process_card_payment("4111 1111 1111 1111").success is False
+
+
+def test_customer_can_pay_reservation_with_success_card(client, user, reservation):
+    client.force_login(user)
+    url = f"/rentals/reservations/{reservation.pk}/pay/"
+
+    response = client.post(url, {"card_number": "4242 4242 4242 4242"})
+
+    assert response.status_code == 302
+    assert response.url == url
+    reservation.refresh_from_db()
+    payment = reservation.payment
+    assert reservation.status == Reservation.Status.CONFIRMED
+    assert payment.status == Payment.Status.PAID
+    assert payment.amount == reservation.bike.hourly_rate
+    assert payment.paid_at is not None
+    assert payment.transaction_reference.startswith("SBX-")
+
+
+def test_failed_card_keeps_reservation_unconfirmed(client, user, reservation):
+    client.force_login(user)
+    url = f"/rentals/reservations/{reservation.pk}/pay/"
+
+    response = client.post(url, {"card_number": "4111 1111 1111 1111"})
+
+    assert response.status_code == 302
+    reservation.refresh_from_db()
+    payment = reservation.payment
+    assert reservation.status == Reservation.Status.ACTIVE
+    assert payment.status == Payment.Status.FAILED
+    assert payment.paid_at is None
+
+
+def test_customer_cannot_pay_another_users_reservation(client, user, reservation):
+    other = make_user("other-client")
+    client.force_login(other)
+
+    response = client.get(f"/rentals/reservations/{reservation.pk}/pay/")
+
+    assert response.status_code == 404
+
+
+def test_successful_payment_cannot_create_a_second_payment(client, user, reservation):
+    client.force_login(user)
+    url = f"/rentals/reservations/{reservation.pk}/pay/"
+    client.post(url, {"card_number": "4242 4242 4242 4242"})
+
+    response = client.post(url, {"card_number": "4242 4242 4242 4242"})
+
+    assert response.status_code == 302
+    assert Payment.objects.filter(reservation=reservation).count() == 1
