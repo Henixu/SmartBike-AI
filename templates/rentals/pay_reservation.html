@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+
+{% block title %}Pay reservation #{{ reservation.id }} | SmartBike AI{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+  <div class="row justify-content-center">
+    <div class="col-lg-7 col-xl-6">
+      <div class="card sb-card">
+        <div class="card-body p-4 p-md-5">
+          <p class="text-uppercase text-brand fw-bold small mb-2">Sandbox payment</p>
+          <h1 class="h3 mb-4">Reservation #{{ reservation.id }}</h1>
+
+          <dl class="row mb-4">
+            <dt class="col-5">Bike</dt>
+            <dd class="col-7">{{ reservation.bike.code }}</dd>
+            <dt class="col-5">Station</dt>
+            <dd class="col-7">{{ reservation.station.name }}</dd>
+            <dt class="col-5">Status</dt>
+            <dd class="col-7">
+              <span class="badge {% if reservation.status == 'CONFIRMED' %}text-bg-success{% else %}text-bg-warning{% endif %}">
+                {{ reservation.get_status_display }}
+              </span>
+            </dd>
+            <dt class="col-5">Amount</dt>
+            <dd class="col-7 fw-bold">{{ reservation.estimated_amount }} TND</dd>
+          </dl>
+
+          {% if reservation.status == "CONFIRMED" %}
+            <div class="alert alert-success" role="alert">
+              <i class="bi bi-check-circle-fill me-2" aria-hidden="true"></i>
+              Payment successful. This reservation is confirmed.
+            </div>
+            {% if payment %}
+              <p class="text-muted mb-0">Transaction: <code>{{ payment.transaction_reference }}</code></p>
+            {% endif %}
+          {% else %}
+            {% if payment and payment.status == "FAILED" %}
+              <div class="alert alert-danger" role="alert">
+                Payment failed. No amount was charged.
+              </div>
+            {% endif %}
+            <form method="post" novalidate>
+              {% csrf_token %}
+              {% if form.non_field_errors %}
+                <div class="alert alert-danger">{{ form.non_field_errors }}</div>
+              {% endif %}
+              <div class="mb-3">
+                <label class="form-label" for="{{ form.card_number.id_for_label }}">{{ form.card_number.label }}</label>
+                {{ form.card_number }}
+                {% if form.card_number.errors %}
+                  <div class="text-danger small mt-1">{{ form.card_number.errors|join:", " }}</div>
+                {% endif %}
+                <div class="form-text">Test card: 4242 4242 4242 4242. Any other card is declined.</div>
+              </div>
+              <button type="submit" class="btn btn-primary w-100">
+                Pay {{ reservation.estimated_amount }} TND
+              </button>
+            </form>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -18,6 +18,7 @@ from fleet.models import Bike, Station
 class Reservation(models.Model):
     class Status(models.TextChoices):
         ACTIVE = "ACTIVE", "Active"
+        CONFIRMED = "CONFIRMED", "Confirmed"
         CONVERTED = "CONVERTED", "Converted to rental"
         CANCELLED = "CANCELLED", "Cancelled"
         EXPIRED = "EXPIRED", "Expired"
@@ -28,12 +29,21 @@ class Reservation(models.Model):
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.ACTIVE, db_index=True)
     created_at = models.DateTimeField(default=timezone.now)
     expires_at = models.DateTimeField()
+    starts_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        help_text="Scheduled start of the reservation, used for free-cancellation rules.",
+    )
 
     class Meta:
         ordering = ["-created_at"]
         constraints = [
             models.CheckConstraint(condition=Q(expires_at__gt=F("created_at")),
                                    name="reservation_expires_after_creation"),
+            models.CheckConstraint(
+                condition=Q(starts_at__isnull=True) | Q(starts_at__gt=F("created_at")),
+                name="reservation_start_after_creation",
+            ),
             # A bike, and a user, can hold only one active reservation at a time.
             models.UniqueConstraint(fields=["bike"], condition=Q(status="ACTIVE"),
                                     name="one_active_reservation_per_bike"),
@@ -43,6 +53,11 @@ class Reservation(models.Model):
 
     def __str__(self):
         return f"Reservation #{self.pk}: {self.user} / {self.bike.code}"
+
+    @property
+    def estimated_amount(self):
+        """Epic 5 has not yet stored a duration, so the sandbox uses one hourly rental."""
+        return self.bike.hourly_rate
 
 
 class Rental(models.Model):
@@ -101,7 +116,20 @@ class Payment(models.Model):
         FAILED = "FAILED", "Failed"
         REFUNDED = "REFUNDED", "Refunded"
 
-    rental = models.OneToOneField(Rental, on_delete=models.PROTECT, related_name="payment")
+    reservation = models.OneToOneField(
+        Reservation,
+        on_delete=models.PROTECT,
+        related_name="payment",
+        null=True,
+        blank=True,
+    )
+    rental = models.OneToOneField(
+        Rental,
+        on_delete=models.PROTECT,
+        related_name="payment",
+        null=True,
+        blank=True,
+    )
     amount = models.DecimalField(max_digits=8, decimal_places=2, validators=[MinValueValidator(Decimal("0"))])
     method = models.CharField(max_length=10, choices=Method.choices, default=Method.CARD)
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING, db_index=True)
@@ -115,6 +143,14 @@ class Payment(models.Model):
             models.CheckConstraint(condition=Q(amount__gte=0), name="payment_amount_not_negative"),
             models.CheckConstraint(condition=~Q(status="PAID") | Q(paid_at__isnull=False),
                                    name="paid_payment_has_paid_at"),
+            models.CheckConstraint(
+                condition=~Q(status="REFUNDED") | Q(paid_at__isnull=False),
+                name="refunded_payment_has_paid_at",
+            ),
+            models.CheckConstraint(
+                condition=Q(reservation__isnull=False) | Q(rental__isnull=False),
+                name="payment_has_reservation_or_rental",
+            ),
         ]
 
     def __str__(self):
