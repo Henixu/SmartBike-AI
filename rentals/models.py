@@ -29,12 +29,21 @@ class Reservation(models.Model):
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.ACTIVE, db_index=True)
     created_at = models.DateTimeField(default=timezone.now)
     expires_at = models.DateTimeField()
+    starts_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        help_text="Scheduled start of the reservation, used for free-cancellation rules.",
+    )
 
     class Meta:
         ordering = ["-created_at"]
         constraints = [
             models.CheckConstraint(condition=Q(expires_at__gt=F("created_at")),
                                    name="reservation_expires_after_creation"),
+            models.CheckConstraint(
+                condition=Q(starts_at__isnull=True) | Q(starts_at__gt=F("created_at")),
+                name="reservation_start_after_creation",
+            ),
             # A bike, and a user, can hold only one active reservation at a time.
             models.UniqueConstraint(fields=["bike"], condition=Q(status="ACTIVE"),
                                     name="one_active_reservation_per_bike"),
@@ -134,6 +143,10 @@ class Payment(models.Model):
             models.CheckConstraint(condition=Q(amount__gte=0), name="payment_amount_not_negative"),
             models.CheckConstraint(condition=~Q(status="PAID") | Q(paid_at__isnull=False),
                                    name="paid_payment_has_paid_at"),
+            models.CheckConstraint(
+                condition=~Q(status="REFUNDED") | Q(paid_at__isnull=False),
+                name="refunded_payment_has_paid_at",
+            ),
             models.CheckConstraint(
                 condition=Q(reservation__isnull=False) | Q(rental__isnull=False),
                 name="payment_has_reservation_or_rental",

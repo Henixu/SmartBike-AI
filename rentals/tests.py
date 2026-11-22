@@ -12,6 +12,7 @@ from fleet.models import Bike, Station
 
 from .models import Payment, Rental, Reservation
 from .payments import normalize_card_number, process_card_payment
+from .services import cancel_reservation, expire_unpaid_reservations
 
 pytestmark = pytest.mark.django_db
 
@@ -171,3 +172,83 @@ def test_successful_payment_cannot_create_a_second_payment(client, user, reserva
 
     assert response.status_code == 302
     assert Payment.objects.filter(reservation=reservation).count() == 1
+
+
+def test_unpaid_reservation_is_cancelled_after_fifteen_minutes(reservation):
+    now = timezone.now()
+    reservation.created_at = now - timedelta(minutes=20)
+    reservation.expires_at = now - timedelta(minutes=1)
+    reservation.save(update_fields=["created_at", "expires_at"])
+
+    cancelled = expire_unpaid_reservations()
+
+    reservation.refresh_from_db()
+    assert cancelled == 1
+    assert reservation.status == Reservation.Status.CANCELLED
+
+
+def test_pending_reservation_is_cancelled_and_payment_becomes_failed(reservation):
+    payment = Payment.objects.create(
+        reservation=reservation,
+        amount=reservation.estimated_amount,
+        method=Payment.Method.CARD,
+        status=Payment.Status.PENDING,
+    )
+    now = timezone.now()
+    reservation.created_at = now - timedelta(minutes=20)
+    reservation.expires_at = now - timedelta(seconds=1)
+    reservation.save(update_fields=["created_at", "expires_at"])
+
+    expire_unpaid_reservations()
+
+    reservation.refresh_from_db()
+    payment.refresh_from_db()
+    assert reservation.status == Reservation.Status.CANCELLED
+    assert payment.status == Payment.Status.FAILED
+
+
+def test_paid_reservation_can_be_cancelled_with_free_refund(reservation):
+    now = timezone.now()
+    reservation.starts_at = now + timedelta(minutes=31)
+    reservation.expires_at = now + timedelta(minutes=15)
+    reservation.save(update_fields=["starts_at", "expires_at"])
+    payment = Payment.objects.create(
+        reservation=reservation,
+        amount=reservation.estimated_amount,
+        method=Payment.Method.CARD,
+        status=Payment.Status.PAID,
+        paid_at=now,
+    )
+    reservation.status = Reservation.Status.CONFIRMED
+    reservation.save(update_fields=["status"])
+
+    cancelled_reservation, cancelled_payment = cancel_reservation(reservation.pk, now=now)
+
+    payment.refresh_from_db()
+    cancelled_reservation.refresh_from_db()
+    assert cancelled_reservation.status == Reservation.Status.CANCELLED
+    assert cancelled_payment == payment
+    assert payment.status == Payment.Status.REFUNDED
+
+
+def test_paid_reservation_cancelled_too_late_is_not_refunded(reservation):
+    now = timezone.now()
+    reservation.starts_at = now + timedelta(minutes=29)
+    reservation.expires_at = now + timedelta(minutes=15)
+    reservation.save(update_fields=["starts_at", "expires_at"])
+    payment = Payment.objects.create(
+        reservation=reservation,
+        amount=reservation.estimated_amount,
+        method=Payment.Method.CARD,
+        status=Payment.Status.PAID,
+        paid_at=now,
+    )
+    reservation.status = Reservation.Status.CONFIRMED
+    reservation.save(update_fields=["status"])
+
+    cancelled_reservation, _ = cancel_reservation(reservation.pk, now=now)
+
+    payment.refresh_from_db()
+    cancelled_reservation.refresh_from_db()
+    assert cancelled_reservation.status == Reservation.Status.CANCELLED
+    assert payment.status == Payment.Status.PAID

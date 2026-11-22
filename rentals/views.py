@@ -7,6 +7,11 @@ from django.utils import timezone
 from .forms import PaymentForm
 from .models import Payment, Reservation
 from .payments import process_card_payment
+from .services import (
+    confirm_reservation_payment,
+    expire_unpaid_reservations,
+    fail_reservation_payment,
+)
 
 
 @login_required
@@ -26,8 +31,7 @@ def pay_reservation(request, reservation_id):
         return redirect("home")
 
     if reservation.expires_at <= timezone.now() and reservation.status == Reservation.Status.ACTIVE:
-        reservation.status = Reservation.Status.EXPIRED
-        reservation.save(update_fields=["status"])
+        expire_unpaid_reservations()
         messages.error(request, "This reservation has expired.")
         return redirect("home")
 
@@ -64,21 +68,15 @@ def pay_reservation(request, reservation_id):
 
                 result = process_card_payment(form.cleaned_data["card_number"])
                 if result.success:
-                    payment.status = Payment.Status.PAID
-                    payment.paid_at = timezone.now()
-                    payment.transaction_reference = result.transaction_reference
-                    payment.save(
-                        update_fields=["status", "paid_at", "transaction_reference", "amount"]
+                    confirm_reservation_payment(
+                        locked_reservation.pk,
+                        result.transaction_reference,
                     )
-                    locked_reservation.status = Reservation.Status.CONFIRMED
-                    locked_reservation.save(update_fields=["status"])
                     messages.success(request, "Payment successful. Your reservation is confirmed.")
                 else:
-                    payment.status = Payment.Status.FAILED
-                    payment.paid_at = None
-                    payment.transaction_reference = result.transaction_reference
-                    payment.save(
-                        update_fields=["status", "paid_at", "transaction_reference", "amount"]
+                    fail_reservation_payment(
+                        locked_reservation.pk,
+                        result.transaction_reference,
                     )
                     messages.error(request, "Payment failed. Try the sandbox card 4242 4242 4242 4242.")
 
