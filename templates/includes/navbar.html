@@ -33,6 +33,7 @@
               {% if user.is_staff %}
                 <li><hr class="dropdown-divider"></li>
                 <li><a class="dropdown-item" href="{% url 'fleet:manage' %}"><i class="bi bi-grid-1x2" aria-hidden="true"></i> Fleet management</a></li>
+                <li><a class="dropdown-item" href="{% url 'rentals:manage_payments' %}"><i class="bi bi-credit-card" aria-hidden="true"></i> Payments</a></li>
                 <li><a class="dropdown-item" href="{% url 'admin:index' %}"><i class="bi bi-speedometer2" aria-hidden="true"></i> Django Admin</a></li>
               {% endif %}
               <li><hr class="dropdown-divider"></li>
@@ -79,6 +80,11 @@
               <li class="nav-item">
                 <a class="nav-link {% if request.resolver_match.app_name == 'fleet' and '/manage/' in request.path %}active{% endif %}"
                    href="{% url 'fleet:manage' %}">Fleet</a>
+              </li>
+              <li class="nav-item">
+                <a class="nav-link {% if url_name == 'manage_payments' %}active{% endif %}"
+                   href="{% url 'rentals:manage_payments' %}"
+                   {% if url_name == 'manage_payments' %}aria-current="page"{% endif %}>Payments</a>
               </li>
             {% endif %}
           {% else %}

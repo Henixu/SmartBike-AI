@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% load smartbike %}
+
+{% block title %}{% if reservation.is_confirmed %}Reservation confirmed{% else %}Pay for your reservation{% endif %} · SmartBike AI{% endblock %}
+
+{% block content %}
+<div class="container pb-4">
+  <div class="mx-auto" style="max-width: 44rem;">
+    <header class="sb-page-header">
+      <nav aria-label="breadcrumb">
+        <ol class="breadcrumb sb-breadcrumb mb-2">
+          <li class="breadcrumb-item"><a href="{% url 'rentals:reservation_list' %}">My reservations</a></li>
+          <li class="breadcrumb-item active" aria-current="page">{% if reservation.is_confirmed %}Confirmed{% else %}Payment{% endif %}</li>
+        </ol>
+      </nav>
+      <h1 class="h2 mb-1">{% if reservation.is_confirmed %}Your reservation is confirmed{% else %}Pay to confirm your reservation{% endif %}</h1>
+      <p class="text-muted mb-0">Sandbox payment: no real money is charged.</p>
+    </header>
+
+    <div class="sb-card">
+      <div class="sb-card-body">
+        <div class="d-flex align-items-center gap-3 mb-4">
+          <span class="sb-bike-icon {% if reservation.bike.bike_type == 'ELECTRIC' %}electric{% endif %}" style="width:3.25rem;height:3.25rem;font-size:1.5rem" aria-hidden="true">
+            <i class="bi {% if reservation.bike.bike_type == 'ELECTRIC' %}bi-lightning-charge-fill{% else %}bi-bicycle{% endif %}"></i>
+          </span>
+          <div>
+            <h2 class="h5 mb-0">{{ reservation.bike.code }} <span class="text-muted fw-normal">· {{ reservation.bike.get_bike_type_display }}</span></h2>
+            <p class="mb-0 text-muted"><i class="bi bi-geo-alt me-1" aria-hidden="true"></i><strong class="text-body">{{ reservation.station.name }}</strong></p>
+          </div>
+        </div>
+
+        <dl class="sb-summary">
+          <dt>Date</dt><dd>{{ reservation.start_at|date:"l j F Y" }}</dd>
+          <dt>Pick-up</dt><dd>{{ reservation.start_at|time:"H:i" }}</dd>
+          <dt>Return by</dt><dd>{{ reservation.end_at|time:"H:i" }}</dd>
+          <dt>Status</dt>
+          <dd><span class="sb-status sb-status-{{ reservation.status }}">{{ reservation.display_status }}</span></dd>
+          <dt class="total">Amount</dt><dd class="total">{{ reservation.estimated_price|money }}</dd>
+        </dl>
+      </div>
+
+      {% if reservation.is_confirmed %}
+        <div class="sb-card-body border-top bg-brand-soft" style="border-radius: 0 0 var(--sb-radius) var(--sb-radius)">
+          <p class="mb-2" role="status"><i class="bi bi-check-circle-fill text-brand me-2" aria-hidden="true"></i>
+            <strong>Payment successful.</strong> Your bike is booked.</p>
+          {% if payment %}<p class="small text-muted mb-3">Transaction <code>{{ payment.transaction_reference }}</code></p>{% endif %}
+          <p class="small mb-3">Free cancellation until <strong>{{ cancel_deadline|date:"D j M, H:i" }}</strong>; a paid reservation is refunded.</p>
+          <a class="btn btn-primary" href="{% url 'rentals:reservation_list' %}">View my reservations</a>
+        </div>
+      {% else %}
+        <div class="sb-card-body border-top">
+          {% if payment and payment.status == "FAILED" %}
+            <div class="alert alert-danger" role="alert">
+              <i class="bi bi-x-circle-fill me-2" aria-hidden="true"></i>The last payment was declined and nothing was charged. You can try again.
+            </div>
+          {% endif %}
+          <p class="small text-muted mb-3">
+            <i class="bi bi-hourglass-split me-1" aria-hidden="true"></i>
+            The bike is held for you until <strong class="text-body">{{ reservation.expires_at|time:"H:i" }}</strong>
+            ({{ hold_minutes }} minutes after booking). After that the reservation expires.
+          </p>
+          <form method="post" novalidate data-sb-submit-once>
+            {% csrf_token %}
+            {% if form.non_field_errors %}
+              <div class="alert alert-danger" role="alert">{{ form.non_field_errors }}</div>
+            {% endif %}
+            <div class="mb-3">
+              <label class="form-label" for="{{ form.card_number.id_for_label }}">{{ form.card_number.label }}</label>
+              {{ form.card_number }}
+              {% if form.card_number.errors %}
+                <div class="invalid-feedback d-block">{{ form.card_number.errors|join:", " }}</div>
+              {% endif %}
+              <div class="form-text">Test card: <code>4242 4242 4242 4242</code>. Any other card is declined.</div>
+            </div>
+            <div class="d-flex flex-column-reverse flex-sm-row justify-content-end gap-2">
+              <a class="btn btn-soft" href="{% url 'rentals:reservation_cancel' reservation.pk %}">Cancel reservation</a>
+              <button type="submit" class="btn btn-primary btn-lg">Pay {{ reservation.estimated_price|money }}</button>
+            </div>
+          </form>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

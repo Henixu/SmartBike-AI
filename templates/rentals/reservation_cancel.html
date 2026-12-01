@@ -14,7 +14,7 @@
         </ol>
       </nav>
       <h1 class="h2 mb-1">Cancel this reservation?</h1>
-      <p class="text-muted mb-0">The bike will be free again for other riders. You won't be charged.</p>
+      <p class="text-muted mb-0">The bike will be free again for other riders.{% if reservation.payment.status == "PAID" %} Your payment will be refunded.{% else %} You won't be charged.{% endif %}</p>
     </header>
 
     <form method="post" class="sb-card sb-card-body" data-sb-submit-once>

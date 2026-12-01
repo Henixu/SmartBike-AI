@@ -29,6 +29,7 @@ class Reservation(models.Model):
     """A bike booked at a station for a time slot (US-15 → US-17)."""
 
     class Status(models.TextChoices):
+        PENDING = "PENDING", "Awaiting payment"
         ACTIVE = "ACTIVE", "Confirmed"
         CONVERTED = "CONVERTED", "Converted to rental"
         CANCELLED = "CANCELLED", "Cancelled"
@@ -47,25 +48,30 @@ class Reservation(models.Model):
                                           validators=[MinValueValidator(Decimal("0"))])
     created_at = models.DateTimeField(default=timezone.now)
     cancelled_at = models.DateTimeField(null=True, blank=True)
+    # Payment deadline of a PENDING reservation: the slot is held until then (US-19).
+    expires_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         ordering = ["-start_at"]
         constraints = [
             models.CheckConstraint(condition=Q(end_at__gt=F("start_at")), name="reservation_ends_after_start"),
             models.CheckConstraint(condition=Q(estimated_price__gte=0), name="reservation_price_not_negative"),
-            # No double booking: two confirmed slots of the same bike (or of the same user) can't overlap.
-            # Enforced by PostgreSQL, so it holds even when two people book at the same moment.
+            models.CheckConstraint(condition=Q(expires_at__isnull=True) | Q(expires_at__gt=F("created_at")),
+                                   name="reservation_expires_after_creation"),
+            # No double booking: two held (awaiting payment) or confirmed slots of the same bike (or of the
+            # same user) can't overlap. Enforced by PostgreSQL, so it holds even when two people book at the
+            # same moment.
             ExclusionConstraint(
                 name="no_overlapping_reservations_per_bike",
                 expressions=[(TsTzRange("start_at", "end_at"), RangeOperators.OVERLAPS),
                              ("bike", RangeOperators.EQUAL)],
-                condition=Q(status="ACTIVE"),
+                condition=Q(status__in=["PENDING", "ACTIVE"]),
             ),
             ExclusionConstraint(
                 name="no_overlapping_reservations_per_user",
                 expressions=[(TsTzRange("start_at", "end_at"), RangeOperators.OVERLAPS),
                              ("user", RangeOperators.EQUAL)],
-                condition=Q(status="ACTIVE"),
+                condition=Q(status__in=["PENDING", "ACTIVE"]),
             ),
         ]
 
@@ -77,21 +83,35 @@ class Reservation(models.Model):
         return self.end_at - self.start_at
 
     @property
+    def is_confirmed(self) -> bool:
+        return self.status == self.Status.ACTIVE
+
+    @property
+    def is_awaiting_payment(self) -> bool:
+        """Held for the customer and still payable: pending and the payment deadline hasn't passed."""
+        return (self.status == self.Status.PENDING
+                and (self.expires_at is None or self.expires_at > timezone.now()))
+
+    @property
     def is_upcoming(self) -> bool:
-        return self.status == self.Status.ACTIVE and self.end_at > timezone.now()
+        return (self.is_confirmed and self.end_at > timezone.now()) or self.is_awaiting_payment
 
     @property
     def can_be_cancelled(self) -> bool:
-        """Confirmed and starting more than CANCELLATION_DEADLINE from now."""
-        return (self.status == self.Status.ACTIVE
+        """Unpaid holds can be dropped any time; confirmed bookings until CANCELLATION_DEADLINE before the start."""
+        if self.is_awaiting_payment:
+            return True
+        return (self.is_confirmed
                 and self.start_at - timezone.now() > self.CANCELLATION_DEADLINE)
 
     @property
     def display_status(self) -> str:
         """Status as the customer sees it: a confirmed slot that is over shows as finished."""
-        if self.status == self.Status.ACTIVE and self.end_at <= timezone.now():
+        if self.status == self.Status.PENDING and not self.is_awaiting_payment:
+            return self.Status.EXPIRED.label
+        if self.is_confirmed and self.end_at <= timezone.now():
             return "Finished"
-        if self.status == self.Status.ACTIVE and self.start_at <= timezone.now():
+        if self.is_confirmed and self.start_at <= timezone.now():
             return "In progress"
         return self.get_status_display()
 
@@ -152,7 +172,20 @@ class Payment(models.Model):
         FAILED = "FAILED", "Failed"
         REFUNDED = "REFUNDED", "Refunded"
 
-    rental = models.OneToOneField(Rental, on_delete=models.PROTECT, related_name="payment")
+    reservation = models.OneToOneField(
+        Reservation,
+        on_delete=models.PROTECT,
+        related_name="payment",
+        null=True,
+        blank=True,
+    )
+    rental = models.OneToOneField(
+        Rental,
+        on_delete=models.PROTECT,
+        related_name="payment",
+        null=True,
+        blank=True,
+    )
     amount = models.DecimalField(max_digits=8, decimal_places=2, validators=[MinValueValidator(Decimal("0"))])
     method = models.CharField(max_length=10, choices=Method.choices, default=Method.CARD)
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING, db_index=True)
@@ -166,6 +199,14 @@ class Payment(models.Model):
             models.CheckConstraint(condition=Q(amount__gte=0), name="payment_amount_not_negative"),
             models.CheckConstraint(condition=~Q(status="PAID") | Q(paid_at__isnull=False),
                                    name="paid_payment_has_paid_at"),
+            models.CheckConstraint(
+                condition=~Q(status="REFUNDED") | Q(paid_at__isnull=False),
+                name="refunded_payment_has_paid_at",
+            ),
+            models.CheckConstraint(
+                condition=Q(reservation__isnull=False) | Q(rental__isnull=False),
+                name="payment_has_reservation_or_rental",
+            ),
         ]
 
     def __str__(self):

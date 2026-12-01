@@ -1,4 +1,6 @@
-"""Bike search form (US-15). Also used to read the slot when confirming a booking (US-16)."""
+"""Bike search (US-15, also reads the slot when booking, US-16), sandbox card payment (US-18) and
+the admin's payment filters (US-20)."""
+import re
 from datetime import datetime, timedelta
 from urllib.parse import urlencode
 
@@ -8,6 +10,7 @@ from django.utils import timezone
 from accounts.forms import BootstrapFormMixin
 from fleet.models import Bike, Station
 
+from .models import Payment
 from .services import DURATION_CHOICES, BookingError, validate_slot
 
 
@@ -58,3 +61,55 @@ class BikeSearchForm(BootstrapFormMixin, forms.Form):
         data = self.cleaned_data
         return urlencode({"date": data["date"].isoformat(), "time": data["time"].strftime("%H:%M"),
                           "duration": data["duration"]})
+
+
+CARD_NUMBER_PATTERN = re.compile(r"^[0-9 ]{12,23}$")
+
+
+class PaymentForm(BootstrapFormMixin, forms.Form):
+    card_number = forms.CharField(
+        label="Card number",
+        min_length=12,
+        max_length=23,
+        widget=forms.TextInput(
+            attrs={
+                "inputmode": "numeric",
+                "autocomplete": "off",
+                "placeholder": "4242 4242 4242 4242",
+            }
+        ),
+    )
+
+    def clean_card_number(self):
+        card_number = self.cleaned_data["card_number"].strip()
+        if not CARD_NUMBER_PATTERN.match(card_number):
+            raise forms.ValidationError("Enter a valid sandbox card number.")
+        return card_number
+
+
+class PaymentRecordFilterForm(BootstrapFormMixin, forms.Form):
+    status = forms.ChoiceField(
+        choices=(("", "All statuses"), *Payment.Status.choices),
+        required=False,
+    )
+    date_from = forms.DateField(
+        required=False,
+        widget=forms.DateInput(attrs={"type": "date"}),
+    )
+    date_to = forms.DateField(
+        required=False,
+        widget=forms.DateInput(attrs={"type": "date"}),
+    )
+    customer = forms.CharField(
+        required=False,
+        label="Customer",
+        widget=forms.TextInput(attrs={"placeholder": "Name, username or email"}),
+    )
+
+    def clean(self):
+        cleaned_data = super().clean()
+        date_from = cleaned_data.get("date_from")
+        date_to = cleaned_data.get("date_to")
+        if date_from and date_to and date_from > date_to:
+            self.add_error("date_to", "End date must be on or after start date.")
+        return cleaned_data

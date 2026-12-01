@@ -377,11 +377,11 @@ a.sb-card-link:hover { transform: translateY(-2px); box-shadow: var(--sb-shadow-
 .sb-status-AVAILABLE, .sb-status-ACTIVE { background: var(--sb-brand-soft); color: var(--sb-brand-strong); }
 .sb-status-RESERVED, .sb-status-CONVERTED { background: rgba(13, 110, 253, .12); color: #0b5ed7; }
 .sb-status-IN_USE { background: rgba(111, 66, 193, .12); color: #6f42c1; }
-.sb-status-MAINTENANCE, .sb-status-EXPIRED { background: rgba(244, 165, 28, .16); color: #a86400; }
+.sb-status-MAINTENANCE, .sb-status-EXPIRED, .sb-status-PENDING { background: rgba(244, 165, 28, .16); color: #a86400; }
 .sb-status-RETIRED, .sb-status-CANCELLED, .sb-status-FINISHED { background: var(--sb-surface-2); color: var(--sb-muted); }
 [data-bs-theme="dark"] .sb-status-RESERVED, [data-bs-theme="dark"] .sb-status-CONVERTED { color: #7fb0ff; }
 [data-bs-theme="dark"] .sb-status-IN_USE { color: #b69cf0; }
-[data-bs-theme="dark"] .sb-status-MAINTENANCE, [data-bs-theme="dark"] .sb-status-EXPIRED { color: #f7bd55; }
+[data-bs-theme="dark"] .sb-status-MAINTENANCE, [data-bs-theme="dark"] .sb-status-EXPIRED, [data-bs-theme="dark"] .sb-status-PENDING { color: #f7bd55; }
 
 /* ---- Tables ------------------------------------------------------------------------------ */
 /* Keeps absolutely positioned children (e.g. visually-hidden labels) inside the scroll area on phones. */

@@ -14,7 +14,7 @@
         </ol>
       </nav>
       <h1 class="h2 mb-1">Confirm your reservation</h1>
-      <p class="text-muted mb-0">Check the details. Nothing is charged now: you pay when you return the bike.</p>
+      <p class="text-muted mb-0">Check the details. Next you pay with the sandbox card to confirm the booking.</p>
     </header>
 
     <div class="sb-card">
@@ -42,15 +42,15 @@
 
       <div class="sb-card-body border-top bg-brand-soft" style="border-radius: 0 0 var(--sb-radius) var(--sb-radius)">
         <p class="small mb-3"><i class="bi bi-info-circle me-1" aria-hidden="true"></i>
-          Free cancellation until <strong>{{ cancel_deadline|date:"D j M, H:i" }}</strong>.
-          The final price is based on the time you actually ride.</p>
+          The bike is held for {{ hold_minutes }} minutes while you pay. Free cancellation (with refund) until
+          <strong>{{ cancel_deadline|date:"D j M, H:i" }}</strong>.</p>
         <form method="post" data-sb-submit-once class="d-flex flex-column-reverse flex-sm-row justify-content-end gap-2">
           {% csrf_token %}
           <input type="hidden" name="date" value="{{ start|date:'Y-m-d' }}">
           <input type="hidden" name="time" value="{{ start|time:'H:i' }}">
           <input type="hidden" name="duration" value="{{ duration_minutes }}">
           <a class="btn btn-soft" href="{{ back_url }}">Back</a>
-          <button type="submit" class="btn btn-primary btn-lg">Confirm reservation · {{ price|money }}</button>
+          <button type="submit" class="btn btn-primary btn-lg">Continue to payment · {{ price|money }}</button>
         </form>
       </div>
     </div>

@@ -1,9 +1,12 @@
-"""Search, book and manage reservations (US-15 → US-17)."""
+"""Search, book, pay and manage reservations (US-15 → US-19), payment records for admins (US-20)."""
 from itertools import groupby
 from urllib.parse import urlencode
 
 from django.contrib import messages
+from django.contrib.auth.decorators import login_required
 from django.contrib.auth.mixins import LoginRequiredMixin
+from django.core.exceptions import PermissionDenied
+from django.db.models import Q, Sum
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -13,8 +16,8 @@ from django.views.generic import TemplateView
 from fleet.models import Bike
 
 from . import services
-from .forms import BikeSearchForm
-from .models import Reservation
+from .forms import BikeSearchForm, PaymentForm, PaymentRecordFilterForm
+from .models import Payment, Reservation
 
 
 PREVIEW_PER_STATION = 4
@@ -92,6 +95,7 @@ class ReserveView(LoginRequiredMixin, View):
             "duration": end - start, "duration_minutes": slot["duration"],
             "price": services.estimate_price(bike.hourly_rate, start, end),
             "cancel_deadline": start - Reservation.CANCELLATION_DEADLINE,
+            "hold_minutes": int(services.PAYMENT_HOLD.total_seconds() // 60),
             "back_url": f"{reverse('rentals:search')}?{form.slot_query()}&station={bike.station_id}",
         })
 
@@ -105,10 +109,9 @@ class ReserveView(LoginRequiredMixin, View):
         except services.BookingError as error:
             messages.error(request, str(error))
             return redirect(f"{reverse('rentals:search')}?{form.slot_query()}&station={bike.station_id or ''}")
-        local_start = timezone.localtime(reservation.start_at)
-        messages.success(request, f"Booked! {reservation.bike.code} is yours on {local_start:%a %d %b} "
-                                  f"from {local_start:%H:%M} at {reservation.station.name}.")
-        return redirect(f"{reverse('rentals:reservation_list')}?{urlencode({'new': reservation.pk})}")
+        messages.info(request, f"{reservation.bike.code} is held for you. Pay within "
+                               f"{int(services.PAYMENT_HOLD.total_seconds() // 60)} minutes to confirm your reservation.")
+        return redirect("rentals:pay_reservation", pk=reservation.pk)
 
 
 class ReservationListView(LoginRequiredMixin, TemplateView):
@@ -119,8 +122,10 @@ class ReservationListView(LoginRequiredMixin, TemplateView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         now = timezone.now()
-        mine = Reservation.objects.filter(user=self.request.user).select_related("bike", "station")
-        upcoming = mine.filter(status=Reservation.Status.ACTIVE, end_at__gt=now).order_by("start_at")
+        services.expire_unpaid_reservations(now)
+        mine = Reservation.objects.filter(user=self.request.user).select_related("bike", "station", "payment")
+        upcoming = mine.filter(Q(status=Reservation.Status.ACTIVE, end_at__gt=now)
+                               | Q(status=Reservation.Status.PENDING, expires_at__gt=now)).order_by("start_at")
         past = mine.exclude(pk__in=upcoming.values("pk")).order_by("-start_at")[:50]
         tab = "past" if self.request.GET.get("tab") == "past" else "upcoming"
         context.update(upcoming=upcoming, past=past, tab=tab, new_id=self.request.GET.get("new"),
@@ -154,3 +159,84 @@ class ReservationCancelView(LoginRequiredMixin, View):
             messages.success(request, f"Reservation of {reservation.bike.code} on "
                                       f"{timezone.localtime(reservation.start_at):%a %d %b, %H:%M} cancelled.")
         return redirect("rentals:reservation_list")
+
+
+class PayReservationView(LoginRequiredMixin, View):
+    """US-18 / US-19: pay a held reservation with the sandbox card. Only a successful payment confirms it."""
+
+    template_name = "rentals/pay_reservation.html"
+
+    def get_reservation(self, request, pk):
+        services.expire_unpaid_reservations()
+        # Someone else's reservation is a 404: we don't even confirm that it exists.
+        return get_object_or_404(Reservation.objects.select_related("bike", "station"), pk=pk, user=request.user)
+
+    def render_page(self, request, reservation, form, status=200):
+        payment = Payment.objects.filter(reservation=reservation).first()
+        return render(request, self.template_name, {
+            "reservation": reservation, "payment": payment, "form": form,
+            "hold_minutes": int(services.PAYMENT_HOLD.total_seconds() // 60),
+            "cancel_deadline": reservation.start_at - Reservation.CANCELLATION_DEADLINE,
+        }, status=status)
+
+    def get(self, request, pk):
+        reservation = self.get_reservation(request, pk)
+        if not (reservation.is_awaiting_payment or reservation.is_confirmed):
+            messages.error(request, "This reservation can no longer be paid.")
+            return redirect("rentals:reservation_list")
+        return self.render_page(request, reservation, PaymentForm())
+
+    def post(self, request, pk):
+        reservation = self.get_reservation(request, pk)
+        form = PaymentForm(request.POST)
+        if not form.is_valid():
+            return self.render_page(request, reservation, form)
+        try:
+            payment, succeeded = services.pay_reservation(reservation.pk, form.cleaned_data["card_number"])
+        except services.BookingError as error:
+            messages.error(request, str(error))
+            reservation.refresh_from_db()
+            if reservation.is_confirmed:
+                return redirect("rentals:pay_reservation", pk=reservation.pk)
+            return redirect("rentals:reservation_list")
+        if succeeded:
+            messages.success(request, "Payment successful. Your reservation is confirmed.")
+        else:
+            messages.error(request, "Payment declined, nothing was charged. Try the sandbox card 4242 4242 4242 4242.")
+        return redirect("rentals:pay_reservation", pk=reservation.pk)
+
+
+@login_required
+def manage_payments(request):
+    """US-20: payment records for administrators, with filters and totals."""
+    if not request.user.is_platform_admin:
+        raise PermissionDenied
+
+    filter_form = PaymentRecordFilterForm(request.GET or None)
+    payments = Payment.objects.select_related("reservation__user", "reservation__bike", "rental__user")
+    if filter_form.is_valid():
+        filters = filter_form.cleaned_data
+        if filters["status"]:
+            payments = payments.filter(status=filters["status"])
+        if filters["date_from"]:
+            payments = payments.filter(created_at__date__gte=filters["date_from"])
+        if filters["date_to"]:
+            payments = payments.filter(created_at__date__lte=filters["date_to"])
+        if filters["customer"]:
+            customer = filters["customer"].strip()
+            payments = payments.filter(
+                Q(reservation__user__username__icontains=customer)
+                | Q(reservation__user__email__icontains=customer)
+                | Q(reservation__user__first_name__icontains=customer)
+                | Q(reservation__user__last_name__icontains=customer)
+                | Q(rental__user__username__icontains=customer)
+                | Q(rental__user__email__icontains=customer)
+                | Q(rental__user__first_name__icontains=customer)
+                | Q(rental__user__last_name__icontains=customer)
+            )
+
+    revenue = Payment.objects.filter(status=Payment.Status.PAID).aggregate(total=Sum("amount"))["total"] or 0
+    failed_count = Payment.objects.filter(status=Payment.Status.FAILED).count()
+    return render(request, "rentals/manage_payments.html", {
+        "filter_form": filter_form, "payments": payments, "revenue": revenue, "failed_count": failed_count,
+    })

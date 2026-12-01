@@ -17,11 +17,15 @@
       <i class="bi bi-geo-alt me-1" aria-hidden="true"></i><a class="text-reset" href="{% url 'fleet:station_detail' reservation.station_id %}">{{ reservation.station.name }}</a>
       · <i class="bi {% if reservation.bike.bike_type == 'ELECTRIC' %}bi-lightning-charge{% else %}bi-bicycle{% endif %} ms-1 me-1" aria-hidden="true"></i>{{ reservation.bike.code }}
       · {{ reservation.duration|duration }}
+      {% if reservation.is_awaiting_payment %}· <span class="text-warning-emphasis">Pay before {{ reservation.expires_at|time:"H:i" }}</span>{% endif %}
     </p>
   </div>
   <div class="text-end ms-auto">
     <div class="fw-bold">{{ reservation.estimated_price|money }}</div>
-    {% if reservation.can_be_cancelled %}
+    {% if reservation.is_awaiting_payment %}
+      <a class="btn btn-primary btn-sm" href="{% url 'rentals:pay_reservation' reservation.pk %}">Pay now</a>
+      <a class="btn btn-link btn-sm text-danger px-1" href="{% url 'rentals:reservation_cancel' reservation.pk %}">Cancel</a>
+    {% elif reservation.can_be_cancelled %}
       <a class="btn btn-link btn-sm text-danger px-0" href="{% url 'rentals:reservation_cancel' reservation.pk %}">Cancel</a>
     {% elif reservation.is_upcoming %}
       <span class="small text-muted">Can't be cancelled</span>

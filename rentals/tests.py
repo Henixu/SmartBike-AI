@@ -1,16 +1,20 @@
-"""Database rules for reservations, rentals and payments (US-07), booking rules and pages (US-15 → US-17)."""
+"""Database rules for reservations, rentals and payments (US-07), booking rules and pages (US-15 → US-17),
+sandbox payments and payment statuses (US-18, US-19) and the admin payment records (US-20)."""
 from datetime import datetime, time, timedelta
 from decimal import Decimal
 
 import pytest
 from django.db import IntegrityError
 from django.db.models import ProtectedError
+from django.urls import reverse
 from django.utils import timezone
 
 from accounts.models import User
 from fleet.models import Bike, Station
 
 from .models import Payment, Rental, Reservation
+from .payments import normalize_card_number, process_card_payment
+from .services import cancel_reservation, expire_unpaid_reservations
 
 pytestmark = pytest.mark.django_db
 
@@ -164,12 +168,14 @@ def test_available_bikes_excludes_booked_out_of_service_and_closed(user, bike, s
     assert list(services.available_bikes(later_start, later_end, bike_type="CLASSIC")) == [bike]
 
 
-def test_reserve_creates_confirmed_booking_with_price(user, bike):
+def test_reserve_holds_the_bike_until_it_is_paid(user, bike):
     start, end = slot(hours=2)
     reservation = services.reserve(user, bike, start, end)
-    assert reservation.status == Reservation.Status.ACTIVE
+    assert reservation.status == Reservation.Status.PENDING  # confirmed only after payment (US-19)
     assert reservation.station == bike.station
     assert reservation.estimated_price == Decimal("4.00")  # 2 h x default 2.00
+    assert timedelta(minutes=14) < reservation.expires_at - timezone.now() <= services.PAYMENT_HOLD
+    assert bike not in services.available_bikes(start, end)  # nobody else can take it meanwhile
 
 
 @pytest.mark.parametrize("problem", ["past", "too_far", "bike_taken", "user_busy", "maintenance"])
@@ -248,10 +254,15 @@ def test_customer_books_and_sees_the_reservation(client, user, bike):
 
     response = client.post(url, search_params(duration=120))
     reservation = Reservation.objects.get()
-    assert response.status_code == 302 and response.url.endswith(f"?new={reservation.pk}")
-    page = client.get(response.url)
+    assert response.status_code == 302 and response.url == reverse("rentals:pay_reservation", args=[reservation.pk])
+    assert reservation.status == Reservation.Status.PENDING
+
+    payment = client.post(response.url, {"card_number": "4242 4242 4242 4242"})
+    assert payment.status_code == 302
+    page = client.get(reverse("rentals:reservation_list"))
     assert list(page.context["upcoming"]) == [reservation]
-    assert "Booked!" in page.content.decode()
+    reservation.refresh_from_db()
+    assert reservation.status == Reservation.Status.ACTIVE
 
 
 def test_double_booking_from_the_page_shows_a_message(client, user, bike):
@@ -294,3 +305,261 @@ def test_search_everywhere_previews_a_few_bikes_per_station(client, station):
     assert [b.bike_type for b in everywhere[0]["bikes"]].count("ELECTRIC") == 2  # both types shown
     one_station = client.get(reverse("rentals:search"), search_params(station=station.pk)).context["groups"]
     assert len(one_station[0]["bikes"]) == 9 and one_station[0]["hidden"] == 0
+
+
+def test_unpaid_reservation_shows_in_the_list_with_a_pay_button(client, user, bike):
+    reservation = hold(user, bike, hours_from_now=5)
+    client.force_login(user)
+    page = client.get(reverse("rentals:reservation_list"))
+    assert list(page.context["upcoming"]) == [reservation]
+    assert reverse("rentals:pay_reservation", args=[reservation.pk]) in page.content.decode()
+    assert "Awaiting payment" in page.content.decode()
+
+
+# --- Sandbox payment (US-18) and payment statuses (US-19) -------------------------------------------
+
+def hold(user, bike, hours_from_now=2, hours=1):
+    """A reservation awaiting payment, held for 15 minutes."""
+    start, end = slot(hours_from_now=hours_from_now, hours=hours)
+    return services.reserve(user, bike, start, end)
+
+
+@pytest.fixture
+def reservation(user, bike):
+    return hold(user, bike, hours_from_now=5, hours=2)  # 2 h x 2.00 = 4.00
+
+
+def lapse(reservation):
+    """Make the 15 minute payment hold run out: the reservation was made 20 minutes ago."""
+    now = timezone.now()
+    Reservation.objects.filter(pk=reservation.pk).update(created_at=now - timedelta(minutes=20),
+                                                         expires_at=now - timedelta(minutes=1))
+
+
+def pay_url(reservation):
+    return reverse("rentals:pay_reservation", args=[reservation.pk])
+
+
+def test_sandbox_accepts_only_the_test_card():
+    assert normalize_card_number("4242 4242 4242 4242") == "4242424242424242"
+    assert process_card_payment("4242 4242 4242 4242").success is True
+    assert process_card_payment("4111 1111 1111 1111").success is False
+
+
+def test_payment_page_shows_the_amount_to_pay(client, user, reservation):
+    client.force_login(user)
+    page = client.get(pay_url(reservation))
+    assert page.status_code == 200
+    assert "4.00" in page.content.decode() and "4242" in page.content.decode()
+
+
+def test_successful_card_confirms_the_reservation(client, user, reservation):
+    client.force_login(user)
+    response = client.post(pay_url(reservation), {"card_number": "4242 4242 4242 4242"})
+
+    assert response.status_code == 302 and response.url == pay_url(reservation)
+    reservation.refresh_from_db()
+    payment = reservation.payment
+    assert reservation.status == Reservation.Status.ACTIVE
+    assert reservation.expires_at is None
+    assert payment.status == Payment.Status.PAID
+    assert payment.amount == reservation.estimated_price == Decimal("4.00")
+    assert payment.paid_at is not None and payment.transaction_reference.startswith("SBX-")
+    assert "confirmed" in client.get(pay_url(reservation)).content.decode()
+
+
+def test_failed_card_keeps_the_reservation_unconfirmed_and_allows_a_retry(client, user, reservation):
+    client.force_login(user)
+    client.post(pay_url(reservation), {"card_number": "4111 1111 1111 1111"})
+
+    reservation.refresh_from_db()
+    assert reservation.status == Reservation.Status.PENDING
+    assert reservation.payment.status == Payment.Status.FAILED and reservation.payment.paid_at is None
+    assert "declined" in client.get(pay_url(reservation)).content.decode()
+
+    client.post(pay_url(reservation), {"card_number": "4242 4242 4242 4242"})
+    reservation.refresh_from_db()
+    assert reservation.status == Reservation.Status.ACTIVE
+    assert reservation.payment.status == Payment.Status.PAID
+    assert Payment.objects.filter(reservation=reservation).count() == 1  # the same payment record is reused
+
+
+def test_malformed_card_number_is_rejected_without_a_payment(client, user, reservation):
+    client.force_login(user)
+    response = client.post(pay_url(reservation), {"card_number": "abc"})
+    assert response.status_code == 200 and response.context["form"].errors
+    assert not Payment.objects.exists()
+
+
+def test_customer_cannot_pay_another_users_reservation(client, reservation):
+    client.force_login(make_user("other-client"))
+    assert client.get(pay_url(reservation)).status_code == 404
+    assert client.post(pay_url(reservation), {"card_number": "4242 4242 4242 4242"}).status_code == 404
+    assert not Payment.objects.exists()
+
+
+def test_paying_twice_does_not_charge_twice(client, user, reservation):
+    client.force_login(user)
+    client.post(pay_url(reservation), {"card_number": "4242 4242 4242 4242"})
+    response = client.post(pay_url(reservation), {"card_number": "4242 4242 4242 4242"})
+    assert response.status_code == 302
+    assert Payment.objects.filter(reservation=reservation).count() == 1
+
+
+def test_payment_requires_login(client, reservation):
+    response = client.get(pay_url(reservation))
+    assert response.status_code == 302 and response.url.startswith(reverse("accounts:login"))
+
+
+def test_expired_hold_cannot_be_paid(client, user, reservation):
+    lapse(reservation)
+    client.force_login(user)
+    client.post(pay_url(reservation), {"card_number": "4242 4242 4242 4242"})
+    reservation.refresh_from_db()
+    assert reservation.status == Reservation.Status.EXPIRED
+    assert not Payment.objects.exists()
+
+
+def test_service_refuses_to_pay_a_cancelled_reservation(reservation):
+    services.cancel_reservation(reservation.pk)
+    with pytest.raises(services.BookingError):
+        services.pay_reservation(reservation.pk, "4242 4242 4242 4242")
+
+
+def test_unpaid_reservation_expires_and_frees_the_bike(user, bike, reservation):
+    Payment.objects.create(reservation=reservation, amount=reservation.estimated_price,
+                           status=Payment.Status.PENDING)
+    lapse(reservation)
+
+    assert services.expire_unpaid_reservations() == 1
+
+    reservation.refresh_from_db()
+    assert reservation.status == Reservation.Status.EXPIRED
+    assert reservation.payment.status == Payment.Status.FAILED
+    start, end = slot(hours_from_now=5, hours=2)
+    assert bike in services.available_bikes(start, end)
+    services.reserve(make_user("next"), bike, start, end)  # the database accepts a new hold on the same slot
+
+
+def test_a_lapsed_hold_does_not_block_a_new_booking_before_the_sweep_runs(user, bike, reservation):
+    lapse(reservation)
+    start, end = slot(hours_from_now=5, hours=2)
+    assert bike in services.available_bikes(start, end)
+    assert services.reserve(make_user("next"), bike, start, end).status == Reservation.Status.PENDING
+
+
+def test_paid_reservations_are_never_expired(user, bike, reservation):
+    services.pay_reservation(reservation.pk, "4242 4242 4242 4242")
+    assert services.expire_unpaid_reservations(now=timezone.now() + timedelta(days=1)) == 0
+    reservation.refresh_from_db()
+    assert reservation.status == Reservation.Status.ACTIVE
+
+
+def test_database_refuses_overlapping_slots_while_one_is_awaiting_payment(user, bike, reservation):
+    start, end = slot(hours_from_now=6, hours=1)
+    with pytest.raises(IntegrityError):
+        Reservation.objects.create(user=make_user("other"), bike=bike, station=bike.station, start_at=start,
+                                   end_at=end, estimated_price=Decimal("2"), status=Reservation.Status.PENDING,
+                                   expires_at=timezone.now() + timedelta(minutes=10))
+
+
+def test_paid_reservation_cancelled_in_time_is_refunded(user, reservation):
+    services.pay_reservation(reservation.pk, "4242 4242 4242 4242")
+
+    cancelled, payment = services.cancel_reservation(reservation.pk)
+
+    assert cancelled.status == Reservation.Status.CANCELLED and cancelled.cancelled_at is not None
+    payment.refresh_from_db()
+    assert payment.status == Payment.Status.REFUNDED
+
+
+def test_paid_reservation_cancelled_too_late_is_not_refunded(user, reservation):
+    services.pay_reservation(reservation.pk, "4242 4242 4242 4242")
+    reservation.refresh_from_db()
+    too_late = reservation.start_at - timedelta(minutes=29)
+
+    cancelled, payment = services.cancel_reservation(reservation.pk, now=too_late)
+
+    assert cancelled.status == Reservation.Status.CANCELLED
+    payment.refresh_from_db()
+    assert payment.status == Payment.Status.PAID
+
+
+def test_customer_cancelling_a_paid_reservation_sees_the_refund(client, user, reservation):
+    client.force_login(user)
+    client.post(pay_url(reservation), {"card_number": "4242 4242 4242 4242"})
+    url = reverse("rentals:reservation_cancel", args=[reservation.pk])
+    assert "refunded" in client.get(url).content.decode()
+    client.post(url)
+    reservation.refresh_from_db()
+    assert reservation.status == Reservation.Status.CANCELLED
+    assert reservation.payment.status == Payment.Status.REFUNDED
+
+
+def test_customer_can_drop_an_unpaid_hold_at_any_time(client, user, bike):
+    start = timezone.now() + timedelta(minutes=10)  # starts within the 30 minute cancellation window
+    reservation = services.reserve(user, bike, start, start + timedelta(hours=1))
+    client.force_login(user)
+    client.post(reverse("rentals:reservation_cancel", args=[reservation.pk]))
+    reservation.refresh_from_db()
+    assert reservation.status == Reservation.Status.CANCELLED
+
+
+# --- Payment records (US-20) --------------------------------------------------------------------------
+
+def make_admin(name="payments-admin"):
+    return User.objects.create_user(username=name, email=f"{name}@example.com", password="x-Strong-pass-1",
+                                    role=User.Role.ADMIN)
+
+
+def test_payment_records_redirect_visitors_to_login(client):
+    response = client.get(reverse("rentals:manage_payments"))
+    assert response.status_code == 302 and response.url.startswith(reverse("accounts:login"))
+
+
+def test_payment_records_forbid_customers(client, user):
+    client.force_login(user)
+    assert client.get(reverse("rentals:manage_payments")).status_code == 403
+
+
+def test_admin_can_filter_payment_records_and_view_totals(client, user, bike, station, reservation):
+    client.force_login(make_admin())
+    paid = Payment.objects.create(reservation=reservation, amount=Decimal("8.50"), method=Payment.Method.CARD,
+                                  status=Payment.Status.PAID, transaction_reference="SBX-PAID-001",
+                                  paid_at=timezone.now())
+    second_user = make_user("failed-customer")
+    failed_reservation = hold(second_user, Bike.objects.create(code="SB-0002", station=station), hours_from_now=9)
+    failed = Payment.objects.create(reservation=failed_reservation, amount=Decimal("3.00"),
+                                    method=Payment.Method.WALLET, status=Payment.Status.FAILED,
+                                    transaction_reference="SBX-FAILED-001")
+    Payment.objects.filter(pk=failed.pk).update(created_at=timezone.now() - timedelta(days=2))
+    url = reverse("rentals:manage_payments")
+
+    everything = client.get(url)
+    assert set(everything.context["payments"]) == {paid, failed}
+    assert b"SBX-PAID-001" in everything.content and b"Total revenue (paid)" in everything.content
+
+    outside_dates = client.get(url, {"status": Payment.Status.FAILED, "customer": "failed-customer",
+                                     "date_from": (timezone.localdate() - timedelta(days=1)).isoformat(),
+                                     "date_to": timezone.localdate().isoformat()})
+    assert outside_dates.status_code == 200 and list(outside_dates.context["payments"]) == []
+    assert outside_dates.context["revenue"] == Decimal("8.50")
+    assert outside_dates.context["failed_count"] == 1
+
+    only_failed = client.get(url, {"status": Payment.Status.FAILED, "customer": "failed-customer"})
+    assert list(only_failed.context["payments"]) == [failed]
+    assert b"SBX-FAILED-001" in only_failed.content
+
+
+def test_payment_filter_rejects_an_inverted_date_range(client):
+    client.force_login(make_admin())
+    response = client.get(reverse("rentals:manage_payments"), {"date_from": "2026-12-10", "date_to": "2026-12-01"})
+    assert response.status_code == 200 and response.context["filter_form"].errors
+
+
+def test_admin_navigation_includes_payment_records(client):
+    client.force_login(make_admin("navigation-admin"))
+    response = client.get(reverse("home"))
+    assert response.status_code == 200
+    assert reverse("rentals:manage_payments").encode() in response.content
+    assert reverse("fleet:manage").encode() in response.content

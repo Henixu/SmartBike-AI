@@ -1,0 +1,120 @@
+{% extends "base.html" %}
+
+{% block title %}Payment records · SmartBike AI{% endblock %}
+
+{% block content %}
+<div class="container pb-5">
+  <header class="sb-page-header">
+    <h1 class="h2 mb-1">Payment records</h1>
+    <p class="text-muted mb-0">Review transactions and monitor payment activity.</p>
+  </header>
+
+  <div class="row g-3 mb-4">
+    <div class="col-sm-6">
+      <section class="sb-card sb-card-body h-100" aria-label="Total paid revenue">
+        <div class="sb-stat-label">Total revenue (paid)</div>
+        <div class="sb-stat-value">{{ revenue|floatformat:2 }}</div>
+      </section>
+    </div>
+    <div class="col-sm-6">
+      <section class="sb-card sb-card-body h-100" aria-label="Failed payments">
+        <div class="sb-stat-label">Failed payments</div>
+        <div class="sb-stat-value">{{ failed_count }}</div>
+      </section>
+    </div>
+  </div>
+
+  <section class="sb-card mb-4" aria-labelledby="payment-filters-title">
+    <div class="sb-card-body">
+      <h2 id="payment-filters-title" class="sb-card-title">Filters</h2>
+      <form method="get" class="row g-3 align-items-end">
+        <div class="col-md-3">
+          <label class="form-label" for="{{ filter_form.status.id_for_label }}">Status</label>
+          {{ filter_form.status }}
+        </div>
+        <div class="col-md-2">
+          <label class="form-label" for="{{ filter_form.date_from.id_for_label }}">From</label>
+          {{ filter_form.date_from }}
+        </div>
+        <div class="col-md-2">
+          <label class="form-label" for="{{ filter_form.date_to.id_for_label }}">To</label>
+          {{ filter_form.date_to }}
+        </div>
+        <div class="col-md-3">
+          <label class="form-label" for="{{ filter_form.customer.id_for_label }}">Customer</label>
+          {{ filter_form.customer }}
+        </div>
+        <div class="col-md-2 d-flex gap-2">
+          <button type="submit" class="btn btn-primary flex-grow-1">Apply</button>
+          <a class="btn btn-soft" href="{% url 'rentals:manage_payments' %}">Clear</a>
+        </div>
+        {% if filter_form.errors %}
+          <div class="col-12">
+            <div class="alert alert-danger mb-0" role="alert">
+              Please check the date filters.
+            </div>
+          </div>
+        {% endif %}
+      </form>
+    </div>
+  </section>
+
+  <section class="sb-card" aria-labelledby="payment-records-title">
+    <div class="sb-card-body pb-2">
+      <h2 id="payment-records-title" class="sb-card-title">Transactions</h2>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead>
+          <tr>
+            <th scope="col">Customer</th>
+            <th scope="col">Reservation</th>
+            <th scope="col">Amount</th>
+            <th scope="col">Method</th>
+            <th scope="col">Status</th>
+            <th scope="col">Date</th>
+            <th scope="col">Transaction reference</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for payment in payments %}
+            <tr>
+              <td>
+                {% if payment.reservation %}
+                  {{ payment.reservation.user.get_full_name|default:payment.reservation.user.username }}
+                {% elif payment.rental %}
+                  {{ payment.rental.user.get_full_name|default:payment.rental.user.username }}
+                {% else %}
+                  <span class="text-muted">—</span>
+                {% endif %}
+              </td>
+              <td>
+                {% if payment.reservation %}
+                  #{{ payment.reservation_id }}
+                {% elif payment.rental and payment.rental.reservation_id %}
+                  #{{ payment.rental.reservation_id }}
+                {% else %}
+                  <span class="text-muted">—</span>
+                {% endif %}
+              </td>
+              <td>{{ payment.amount|floatformat:2 }}</td>
+              <td>{{ payment.get_method_display }}</td>
+              <td>
+                <span class="badge {% if payment.status == 'PAID' %}text-bg-success{% elif payment.status == 'FAILED' %}text-bg-danger{% elif payment.status == 'REFUNDED' %}text-bg-secondary{% else %}text-bg-warning{% endif %}">
+                  {{ payment.get_status_display }}
+                </span>
+              </td>
+              <td>{{ payment.created_at|date:"Y-m-d H:i" }}</td>
+              <td><code>{{ payment.transaction_reference|default:"—" }}</code></td>
+            </tr>
+          {% empty %}
+            <tr>
+              <td colspan="7" class="text-center text-muted py-5">No payment records found.</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+{% endblock %}
