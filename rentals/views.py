@@ -1,12 +1,13 @@
-"""Search, book, pay and manage reservations (US-15 → US-19), payment records for admins (US-20)."""
+"""Search, book, pay and manage reservations (US-15 → US-19), payment records for admins (US-20),
+start and return rides, ride history (US-21 → US-23)."""
 from itertools import groupby
-from urllib.parse import urlencode
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.exceptions import PermissionDenied
-from django.db.models import Q, Sum
+from django.core.paginator import Paginator
+from django.db.models import Count, DurationField, ExpressionWrapper, F, Q, Sum
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -16,8 +17,8 @@ from django.views.generic import TemplateView
 from fleet.models import Bike
 
 from . import services
-from .forms import BikeSearchForm, PaymentForm, PaymentRecordFilterForm
-from .models import Payment, Reservation
+from .forms import BikeSearchForm, PaymentForm, PaymentRecordFilterForm, ReturnBikeForm
+from .models import Payment, Rental, Reservation
 
 
 PREVIEW_PER_STATION = 4
@@ -122,8 +123,9 @@ class ReservationListView(LoginRequiredMixin, TemplateView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         now = timezone.now()
-        services.expire_unpaid_reservations(now)
-        mine = Reservation.objects.filter(user=self.request.user).select_related("bike", "station", "payment")
+        services.refresh_statuses(now)
+        mine = Reservation.objects.filter(user=self.request.user).select_related(
+            "bike", "station", "payment", "rental")
         upcoming = mine.filter(Q(status=Reservation.Status.ACTIVE, end_at__gt=now)
                                | Q(status=Reservation.Status.PENDING, expires_at__gt=now)).order_by("start_at")
         past = mine.exclude(pk__in=upcoming.values("pk")).order_by("-start_at")[:50]
@@ -192,7 +194,7 @@ class PayReservationView(LoginRequiredMixin, View):
         if not form.is_valid():
             return self.render_page(request, reservation, form)
         try:
-            payment, succeeded = services.pay_reservation(reservation.pk, form.cleaned_data["card_number"])
+            _payment, succeeded = services.pay_reservation(reservation.pk, form.cleaned_data["card_number"])
         except services.BookingError as error:
             messages.error(request, str(error))
             reservation.refresh_from_db()
@@ -204,6 +206,120 @@ class PayReservationView(LoginRequiredMixin, View):
         else:
             messages.error(request, "Payment declined, nothing was charged. Try the sandbox card 4242 4242 4242 4242.")
         return redirect("rentals:pay_reservation", pk=reservation.pk)
+
+
+# --- Rides (US-21 → US-23) ---------------------------------------------------------------------------
+
+HISTORY_PAGE_SIZE = 10
+
+
+class StartRideView(LoginRequiredMixin, View):
+    """US-21: start the ride of a paid reservation (POST only: it takes the bike off its station)."""
+
+    http_method_names = ["post", "options"]
+
+    def post(self, request, pk):
+        get_object_or_404(Reservation, pk=pk, user=request.user)  # someone else's reservation is a 404
+        try:
+            rental = services.start_rental(request.user, pk)
+        except services.BookingError as error:
+            messages.error(request, str(error))
+            return redirect("rentals:reservation_list")
+        messages.success(request, f"Enjoy your ride! Bike {rental.bike.code} is yours. "
+                                  "When you're done, return it to any station with a free dock.")
+        return redirect("rentals:rental_list")
+
+
+class RentalListView(LoginRequiredMixin, TemplateView):
+    """US-23: the ride in progress, the rides ready to start and the history of past rentals."""
+
+    template_name = "rentals/rental_list.html"
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        user, now = self.request.user, timezone.now()
+        services.refresh_statuses(now)
+
+        current = services.active_rental(user)
+        if current is not None:
+            cost = services.ride_cost(current, now)
+            prepaid = services.prepaid_amount(current)
+            current.elapsed = now - current.started_at
+            current.cost_so_far = max(cost, prepaid)
+            current.extra_so_far = max(cost - prepaid, 0)
+        ready = (Reservation.objects.filter(user=user, status=Reservation.Status.ACTIVE, end_at__gt=now,
+                                            start_at__lte=now + Reservation.START_EARLY)
+                 .select_related("bike", "station").order_by("start_at"))
+
+        history = (Rental.objects.filter(user=user).exclude(status=Rental.Status.ACTIVE)
+                   .select_related("bike", "start_station", "end_station").order_by("-started_at"))
+        totals = history.filter(status=Rental.Status.COMPLETED).aggregate(
+            rides=Count("pk"), spent=Sum("total_price"),
+            time=Sum(ExpressionWrapper(F("ended_at") - F("started_at"), output_field=DurationField())))
+        page = Paginator(history, HISTORY_PAGE_SIZE).get_page(self.request.GET.get("page"))
+        context.update(current=current, ready=ready, page=page, totals=totals, now=now,
+                       start_early_minutes=int(Reservation.START_EARLY.total_seconds() // 60))
+        return context
+
+
+class RentalDetailView(LoginRequiredMixin, View):
+    """US-23: the receipt of one ride."""
+
+    template_name = "rentals/rental_detail.html"
+
+    def get(self, request, pk):
+        rental = get_object_or_404(
+            Rental.objects.select_related("bike", "start_station", "end_station", "reservation__payment", "payment"),
+            pk=pk, user=request.user)  # someone else's ride is a 404
+        payments = [p for p in (getattr(rental.reservation, "payment", None), getattr(rental, "payment", None)) if p]
+        booked = rental.reservation.estimated_price if rental.reservation else None
+        extra = rental.total_price - booked if booked is not None and rental.total_price is not None else None
+        return render(request, self.template_name, {
+            "rental": rental, "payments": payments, "booked_price": booked, "extra_price": extra,
+        })
+
+
+class ReturnRideView(LoginRequiredMixin, View):
+    """US-21: choose the station where the bike is docked (GET), then finish the ride (POST)."""
+
+    template_name = "rentals/rental_return.html"
+
+    def get_rental(self, request, pk):
+        rental = get_object_or_404(Rental.objects.select_related("bike", "start_station", "reservation"),
+                                   pk=pk, user=request.user)
+        return rental
+
+    def render_page(self, request, rental, form):
+        now = timezone.now()
+        cost = services.ride_cost(rental, now)
+        prepaid = services.prepaid_amount(rental)
+        return render(request, self.template_name, {
+            "rental": rental, "form": form, "elapsed": now - rental.started_at,
+            "prepaid": prepaid, "cost_so_far": max(cost, prepaid), "extra_so_far": max(cost - prepaid, 0),
+        })
+
+    def get(self, request, pk):
+        rental = self.get_rental(request, pk)
+        if rental.status != Rental.Status.ACTIVE:
+            return redirect("rentals:rental_detail", pk=rental.pk)
+        form = ReturnBikeForm(initial={"station": rental.start_station_id})
+        return self.render_page(request, rental, form)
+
+    def post(self, request, pk):
+        rental = self.get_rental(request, pk)
+        if rental.status != Rental.Status.ACTIVE:
+            return redirect("rentals:rental_detail", pk=rental.pk)
+        form = ReturnBikeForm(request.POST)
+        if not form.is_valid():
+            return self.render_page(request, rental, form)
+        try:
+            rental = services.return_rental(request.user, rental.pk, form.cleaned_data["station"].pk)
+        except services.BookingError as error:
+            messages.error(request, str(error))
+            return self.render_page(request, rental, ReturnBikeForm(initial={"station": rental.start_station_id}))
+        messages.success(request, f"Ride finished. Bike {rental.bike.code} is back at {rental.end_station.name}. "
+                                  "Thank you for riding with SmartBike!")
+        return redirect("rentals:rental_detail", pk=rental.pk)
 
 
 @login_required

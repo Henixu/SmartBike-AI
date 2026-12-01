@@ -1,0 +1,109 @@
+{% extends "intelligence/base.html" %}
+{% load smartbike %}
+
+{% block title %}Model analysis · SmartBike AI{% endblock %}
+{% block heading %}Model analysis{% endblock %}
+{% block subtitle %}Demand trends, and how close the predictions are to real demand.{% endblock %}
+
+{% block insight_content %}
+{% if unavailable %}
+  <div class="alert alert-warning sb-alert" role="alert"><i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i><div>{{ unavailable }}</div></div>
+{% else %}
+
+<section class="sb-card sb-card-body mb-4" aria-labelledby="scores-title">
+  <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+    <div>
+      <h2 id="scores-title" class="sb-card-title mb-0">How accurate is the model?</h2>
+      <p class="small text-muted mb-0">{{ model.name }}{% if model.trained_at %}, trained {{ model.trained_at|date:"j M Y" }}{% endif %}.
+        Scored on {{ overall.n }} hours from {{ typical.days }} days it never saw while training.</p>
+    </div>
+  </div>
+  <div class="row g-3">
+    <div class="col-6 col-lg-3"><div class="sb-stat-value">{{ overall.mae|floatformat:1 }}</div><div class="sb-stat-label">MAE · average miss, in rentals per hour</div></div>
+    <div class="col-6 col-lg-3"><div class="sb-stat-value">{{ overall.rmse|floatformat:1 }}</div><div class="sb-stat-label">RMSE · penalises big misses</div></div>
+    <div class="col-6 col-lg-3"><div class="sb-stat-value">{{ overall.rmsle|floatformat:3 }}</div><div class="sb-stat-label">RMSLE · relative error (lower is better)</div></div>
+    <div class="col-6 col-lg-3"><div class="sb-stat-value">{{ overall.r2|floatformat:3 }}</div><div class="sb-stat-label">R² · share of demand explained</div></div>
+  </div>
+</section>
+
+<section class="sb-card sb-card-body mb-4" aria-labelledby="typical-title">
+  <h2 id="typical-title" class="sb-card-title">Predicted vs actual: the typical day</h2>
+  <p class="small text-muted mb-3">Average over all {{ typical.days }} held-out days, for each hour. The two lines should follow each other.</p>
+  {% include "intelligence/_line_chart.html" with chart=typical_chart chart_id="typical" title="Average actual and predicted rentals per hour on held-out days" summary="Average rentals per hour over the held-out days, actual compared with predicted. Both peak in the morning and evening commutes." %}
+</section>
+
+<section class="sb-card sb-card-body mb-4" aria-labelledby="day-title">
+  <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-end gap-3 mb-3">
+    <div>
+      <h2 id="day-title" class="sb-card-title mb-0">Predicted vs actual: one day</h2>
+      <p class="small text-muted mb-0">Pick a held-out day to see how each hour was predicted.</p>
+    </div>
+    <form method="get" class="d-flex flex-wrap align-items-end gap-2">
+      {% if previous_day %}<a class="btn btn-soft" href="?day={{ previous_day|date:'Y-m-d' }}" aria-label="Previous day"><i class="bi bi-chevron-left" aria-hidden="true"></i></a>{% endif %}
+      <div>
+        <label class="form-label small mb-1" for="day-select">Day</label>
+        <select id="day-select" name="day" class="form-select" style="min-width: 12rem">
+          {% for d in days %}<option value="{{ d|date:'Y-m-d' }}" {% if d == day %}selected{% endif %}>{{ d|date:"D j M Y" }}</option>{% endfor %}
+        </select>
+      </div>
+      <button type="submit" class="btn btn-primary">Show</button>
+      {% if next_day %}<a class="btn btn-soft" href="?day={{ next_day|date:'Y-m-d' }}" aria-label="Next day"><i class="bi bi-chevron-right" aria-hidden="true"></i></a>{% endif %}
+    </form>
+  </div>
+  <div class="row g-3 mb-3">
+    <div class="col-6 col-md-3"><div class="sb-stat-value">{{ comparison.metrics.mae|floatformat:1 }}</div><div class="sb-stat-label">MAE that day</div></div>
+    <div class="col-6 col-md-3"><div class="sb-stat-value">{{ comparison.metrics.rmse|floatformat:1 }}</div><div class="sb-stat-label">RMSE that day</div></div>
+    <div class="col-6 col-md-3"><div class="sb-stat-value">{{ comparison.metrics.r2|floatformat:3 }}</div><div class="sb-stat-label">R² that day</div></div>
+    <div class="col-6 col-md-3"><div class="sb-stat-value">{% if hour_gap %}{{ hour_gap.hour|stringformat:"02d" }}:00{% else %}–{% endif %}</div>
+      <div class="sb-stat-label">Biggest miss{% if hour_gap %} · {{ hour_gap.actual }} actual, {{ hour_gap.predicted }} predicted{% endif %}</div></div>
+  </div>
+  {% include "intelligence/_line_chart.html" with chart=day_chart chart_id="day" title="Actual and predicted rentals per hour on the selected day" summary="Rentals per hour on the selected held-out day, actual compared with predicted." %}
+  <p class="small text-muted mt-3 mb-0">{{ day|date:"l j F Y" }} · {% if comparison.workingday %}working day{% else %}day off{% endif %}.</p>
+</section>
+
+<h2 class="h5 mb-3">Demand trends</h2>
+<p class="small text-muted">Average rentals per hour in the {{ trends.hours }} recorded hours, {{ trends.first_day|date:"M Y" }} to {{ trends.last_day|date:"M Y" }}.</p>
+<section class="sb-card sb-card-body mb-4" aria-labelledby="hour-title">
+  <h3 id="hour-title" class="sb-card-title">By hour of the day</h3>
+  <p class="small text-muted mb-3">Working days have two commute peaks; days off peak at midday.</p>
+  {% include "intelligence/_line_chart.html" with chart=trend_chart chart_id="hours" title="Average rentals per hour of the day, working days and days off" summary="Working days peak at 08:00 and 17:00 with the commute; weekends and holidays peak in the early afternoon." %}
+</section>
+<div class="row g-4 mb-4">
+  <div class="col-lg-6">
+    <section class="sb-card sb-card-body h-100" aria-labelledby="weekday-title">
+      <h3 id="weekday-title" class="sb-card-title mb-3">By weekday</h3>
+      {% include "intelligence/_column_chart.html" with chart=weekday_chart chart_id="weekday" title="Average rentals per hour by weekday" summary="Average rentals per hour for each day of the week." %}
+    </section>
+  </div>
+  <div class="col-lg-6">
+    <section class="sb-card sb-card-body h-100" aria-labelledby="month-title">
+      <h3 id="month-title" class="sb-card-title mb-3">By month</h3>
+      {% include "intelligence/_column_chart.html" with chart=month_chart chart_id="month" title="Average rentals per hour by month" summary="Average rentals per hour for each month of the year." %}
+    </section>
+  </div>
+</div>
+
+{% endif %}
+
+<section class="sb-card" aria-labelledby="platform-title">
+  <div class="sb-card-body pb-2">
+    <h2 id="platform-title" class="sb-card-title mb-1">Stored forecasts vs rentals on SmartBike</h2>
+    <p class="small text-muted mb-0">For hours that are over, the forecast you generated next to the rides SmartBike really started in that hour.
+      The model forecasts city-wide demand, so expect the platform's own numbers to be much smaller.</p>
+  </div>
+  {% if platform %}
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead><tr><th scope="col">Hour</th><th scope="col" class="text-end">Predicted (city)</th><th scope="col" class="text-end">Started on SmartBike</th></tr></thead>
+        <tbody>
+          {% for row in platform %}
+            <tr><td class="text-nowrap">{{ row.hour|date:"D j M Y, H:i" }}</td><td class="text-end">{{ row.predicted|floatformat:0 }}</td><td class="text-end fw-semibold">{{ row.actual }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="sb-card-body pt-0"><p class="text-muted mb-0">No forecast for a past hour yet. Generate a forecast for a recent day on the <a href="{% url 'intelligence:predictions' %}">predictions page</a> to compare it here.</p></div>
+  {% endif %}
+</section>
+{% endblock %}

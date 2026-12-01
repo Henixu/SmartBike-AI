@@ -1,5 +1,5 @@
-"""Bike search (US-15, also reads the slot when booking, US-16), sandbox card payment (US-18) and
-the admin's payment filters (US-20)."""
+"""Bike search (US-15, also reads the slot when booking, US-16), sandbox card payment (US-18), the admin's
+payment filters (US-20) and the station where a ride ends (US-21)."""
 import re
 from datetime import datetime, timedelta
 from urllib.parse import urlencode
@@ -11,7 +11,7 @@ from accounts.forms import BootstrapFormMixin
 from fleet.models import Bike, Station
 
 from .models import Payment
-from .services import DURATION_CHOICES, BookingError, validate_slot
+from .services import DURATION_CHOICES, BookingError, stations_with_free_docks, validate_slot
 
 
 def next_quarter_hour(after_minutes: int = 15):
@@ -61,6 +61,19 @@ class BikeSearchForm(BootstrapFormMixin, forms.Form):
         data = self.cleaned_data
         return urlencode({"date": data["date"].isoformat(), "time": data["time"].strftime("%H:%M"),
                           "duration": data["duration"]})
+
+
+class ReturnBikeForm(BootstrapFormMixin, forms.Form):
+    """US-21: the station where the customer docks the bike. Only open stations with a free dock are offered."""
+
+    station = forms.ModelChoiceField(queryset=Station.objects.none(), label="Return the bike to",
+                                     empty_label=None)
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["station"].queryset = stations_with_free_docks()
+        self.fields["station"].label_from_instance = (
+            lambda s: f"{s.name} · {s.free_docks} free dock{'s' if s.free_docks != 1 else ''}")
 
 
 CARD_NUMBER_PATTERN = re.compile(r"^[0-9 ]{12,23}$")

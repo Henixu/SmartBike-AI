@@ -200,6 +200,71 @@ Only administrators can open the admin (see roles below). Create the first one w
   reservation answers 404.
 - Booking rules live in `rentals/services.py` (shared by the pages and the tests).
 
+## Rentals (US-21 → US-23)
+
+| URL | Page | Access |
+|---|---|---|
+| `/rentals/reservations/<id>/start/` | Start the ride of a paid reservation (POST, the "Start ride" button) | Owner only |
+| `/rentals/rides/` | My rentals: ride in progress, rides ready to start, totals and paginated history | Logged in |
+| `/rentals/rides/<id>/return/` | Pick the station with a free dock and finish the ride | Owner only |
+| `/rentals/rides/<id>/` | Receipt of one ride: route, times, booked price, extra time, payments | Owner only |
+
+Lifecycle: **book → pay → start → return**.
+
+- **Start (US-21):** only a *confirmed* (paid) reservation can be started, from 15 minutes before its slot
+  (`Reservation.START_EARLY`) until the slot ends. One ride at a time per customer, and the bike must still be
+  docked at the reservation's station.
+- **Statuses update by themselves (US-22):**
+
+  | Event | Bike | Rental | Reservation |
+  |---|---|---|---|
+  | Ride starts | `IN_USE`, no station | `ACTIVE` | `CONVERTED` |
+  | Bike returned at a station | `AVAILABLE` at that station | `COMPLETED` (end time, end station, price) | – |
+  | Confirmed slot ends without a ride | – | – | `EXPIRED` (the payment is kept) |
+
+  Expired slots and unpaid holds are released whenever a customer opens their reservations or rentals. To keep
+  availability exact when nobody is browsing, schedule `python manage.py refresh_statuses` (e.g. every 5 minutes).
+- **Return (US-21):** only open stations with a free dock (`capacity` minus the bikes docked) are offered; the station
+  is locked while the bike is docked, so two riders can't take the last dock.
+- **Price:** the booking is prepaid, so a ride costs the booked price, or the time actually ridden at the hourly
+  rate if that is more. Only the extra time is charged on return (sandbox card), as a payment linked to the rental.
+  Returning early does not refund the booking. A ride without a reservation (like the demo ride in progress) is
+  charged in full on return.
+- **History (US-23):** finished rides, newest first, 10 per page, with the number of rides, total time and total
+  spent. Someone else's ride answers 404.
+- Ride rules live in `rentals/services.py` (`start_rental`, `return_rental`, `refresh_statuses`).
+
+## Predictions, dashboard and model analysis (US-24 → US-26)
+
+Administrators only (visitors are sent to log in, customers get a 403). In the navbar: **Admin → Dashboard / Demand
+predictions / Model analysis**.
+
+| URL | Page |
+|---|---|
+| `/intelligence/predictions/` | **US-24**: generate a forecast for a day (24 hours) or one hour, see it as a chart, browse every forecast made so far (paginated) |
+| `/intelligence/dashboard/?range=7\|30\|90` | **US-25**: fleet and rental statistics for the last 7, 30 or 90 days |
+| `/intelligence/analysis/` | **US-26**: demand trends, predicted vs actual demand, model scores |
+
+- **Predictions:** you give the date, the weather (condition, temperature, feels-like, humidity, wind) and whether it
+  is a public holiday. The season and "working day" follow from the date. Each answer is stored as a
+  `DemandPrediction` (who asked, which model, the inputs), and the page shows the latest forecast of each hour with the
+  busiest and quietest hours. Dates from 30 days ago to 90 days ahead are accepted. The model learnt 2011–2012
+  city-wide Capital Bikeshare demand, so a forecast is typical *city-wide* demand for the conditions, and later years
+  are treated like the latest year it knows. If the model file is missing the page says so instead of failing.
+- **Dashboard:** rentals started, revenue (paid payments), rides in progress, average ride, bikes available, open
+  maintenance issues; rentals per day; fleet by status and type; busiest stations; docks used; reservations awaiting
+  payment; customers. Rentals and revenue follow the period filter, fleet figures are live.
+- **Model analysis:** the scores (MAE, RMSE, RMSLE, R²) are measured on the **held-out days** (`bike_test.csv`), days
+  the model never saw while training. You can compare predicted and actual demand for the typical day or for any single
+  held-out day, and read the demand trends by hour (working days vs days off), weekday and month from the cleaned
+  history. A last table puts the forecasts you stored for past hours next to the rides SmartBike really started in
+  that hour (the model is city-wide, so the platform's own numbers are much smaller).
+- **Charts** are inline SVG built on the server (`intelligence/charts.py`), so they work without JavaScript and are
+  covered by tests. `static/js/charts.js` only adds the hover and keyboard tooltip. Every chart has a text summary and
+  a "View as table". The two series colours were checked for colour-blind safety in light and dark mode.
+- Code: `intelligence/services.py` (forecasts), `stats.py` (dashboard), `analytics.py` (trends and evaluation),
+  `views.py`, tests in `intelligence/test_insights.py`.
+
 ## Machine learning pipeline
 
 Run from the project root:

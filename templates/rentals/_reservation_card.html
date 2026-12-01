@@ -22,6 +22,14 @@
   </div>
   <div class="text-end ms-auto">
     <div class="fw-bold">{{ reservation.estimated_price|money }}</div>
+    {% if reservation.can_start_ride %}
+      <form method="post" action="{% url 'rentals:rental_start' reservation.pk %}" data-sb-submit-once class="mb-1">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-primary btn-sm"><i class="bi bi-play-fill" aria-hidden="true"></i> Start ride</button>
+      </form>
+    {% elif reservation.rental %}
+      <a class="btn btn-link btn-sm px-0" href="{% url 'rentals:rental_detail' reservation.rental.pk %}">View ride</a>
+    {% endif %}
     {% if reservation.is_awaiting_payment %}
       <a class="btn btn-primary btn-sm" href="{% url 'rentals:pay_reservation' reservation.pk %}">Pay now</a>
       <a class="btn btn-link btn-sm text-danger px-1" href="{% url 'rentals:reservation_cancel' reservation.pk %}">Cancel</a>

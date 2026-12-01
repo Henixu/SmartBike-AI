@@ -374,7 +374,7 @@ a.sb-card-link:hover { transform: translateY(-2px); box-shadow: var(--sb-shadow-
 /* ---- Bike / reservation status badges ---------------------------------------------------- */
 .sb-status { display: inline-flex; align-items: center; gap: .35rem; padding: .25rem .6rem; border-radius: 999px;
              font-size: .75rem; font-weight: 700; white-space: nowrap; }
-.sb-status-AVAILABLE, .sb-status-ACTIVE { background: var(--sb-brand-soft); color: var(--sb-brand-strong); }
+.sb-status-AVAILABLE, .sb-status-ACTIVE, .sb-status-COMPLETED { background: var(--sb-brand-soft); color: var(--sb-brand-strong); }
 .sb-status-RESERVED, .sb-status-CONVERTED { background: rgba(13, 110, 253, .12); color: #0b5ed7; }
 .sb-status-IN_USE { background: rgba(111, 66, 193, .12); color: #6f42c1; }
 .sb-status-MAINTENANCE, .sb-status-EXPIRED, .sb-status-PENDING { background: rgba(244, 165, 28, .16); color: #a86400; }
@@ -447,3 +447,50 @@ a.sb-card-link:hover { transform: translateY(-2px); box-shadow: var(--sb-shadow-
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }
 }
+
+/* ---- Charts (inline SVG from intelligence/charts.py) -------------------------------------------
+   Series colours were validated for colour-blind safety (light and dark). Marks wear the series colour;
+   text always wears the text tokens. Grid and axes are hairlines, one step off the surface. */
+.viz {
+  --viz-1: #257de0; --viz-2: #f47230; --viz-grid: #e7e7e7; --viz-axis: #c2c2c2;
+  position: relative; margin: 0;
+}
+[data-bs-theme="dark"] .viz { --viz-1: #338ced; --viz-2: #e76624; --viz-grid: #303030; --viz-axis: #474747; }
+.viz-scroll { overflow-x: auto; }
+.viz-svg { display: block; width: 100%; height: auto; font-family: var(--sb-font); }
+.viz-grid { stroke: var(--viz-grid); stroke-width: 1; }
+.viz-axis, .viz-crosshair { stroke: var(--viz-axis); stroke-width: 1; }
+.viz-tick { fill: var(--sb-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.viz-line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.viz-line.viz-s1 { stroke: var(--viz-1); }
+.viz-line.viz-s2 { stroke: var(--viz-2); }
+.viz-bar { fill: var(--sb-brand); transition: opacity .12s ease; }
+.viz-col:hover .viz-bar, .viz-col:focus-within .viz-bar { opacity: .75; }
+.viz-bar-label { fill: var(--sb-ink); font-size: 12px; font-weight: 700; text-anchor: middle; font-variant-numeric: tabular-nums; }
+.viz-hit { fill: transparent; outline: none; cursor: crosshair; }
+.viz-hit:focus-visible { stroke: var(--sb-brand); stroke-width: 2; }
+.viz-legend { display: flex; flex-wrap: wrap; gap: .4rem 1.25rem; list-style: none; padding: 0; margin: 0 0 .75rem; font-size: .85rem; color: var(--sb-muted); }
+.viz-key { display: inline-block; width: 1.1rem; height: 2px; vertical-align: middle; margin-right: .45rem; border-radius: 2px; }
+.viz-key.viz-s1 { background: var(--viz-1); }
+.viz-key.viz-s2 { background: var(--viz-2); }
+.viz-tip { position: absolute; z-index: 5; transform: translate(-50%, calc(-100% - .5rem)); pointer-events: none; white-space: nowrap;
+  background: var(--sb-surface); color: var(--sb-ink); border: 1px solid var(--sb-border); border-radius: var(--sb-radius-sm);
+  box-shadow: var(--sb-shadow); padding: .5rem .75rem; font-size: .85rem; }
+.viz-tip-label { color: var(--sb-muted); font-size: .78rem; margin-bottom: .2rem; }
+.viz-tip-row { display: flex; align-items: center; gap: .35rem; }
+.viz-tip-row strong { font-size: .95rem; }
+.viz-tip-name { color: var(--sb-muted); }
+.viz-table summary { cursor: pointer; color: var(--sb-muted); font-size: .85rem; margin-top: .75rem; width: fit-content; }
+.viz-table summary:hover { color: var(--sb-ink); }
+.viz-table table { font-variant-numeric: tabular-nums; }
+
+/* Ranked bars (a name, a figure and a track per row) */
+.viz-rank { list-style: none; padding: 0; margin: 0; display: grid; gap: .9rem; }
+.viz-rank > li, .viz-rank > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .3rem .75rem; align-items: baseline; }
+.viz-rank .name { min-width: 0; overflow-wrap: anywhere; }
+.viz-rank .value { font-weight: 700; font-variant-numeric: tabular-nums; }
+.viz-rank .track { grid-column: 1 / -1; display: block; height: 8px; border-radius: 999px; background: var(--sb-brand-soft); overflow: hidden; }
+.viz-rank .fill { display: block; height: 100%; border-radius: 999px; background: var(--sb-brand); }
+
+/* Navigation links stay on one line (administrators get a longer menu: it collapses at the xl breakpoint). */
+.sb-navbar .nav-link { white-space: nowrap; }

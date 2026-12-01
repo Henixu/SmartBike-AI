@@ -1,0 +1,111 @@
+{% extends "intelligence/base.html" %}
+{% load smartbike %}
+
+{% block title %}Demand predictions · SmartBike AI{% endblock %}
+{% block heading %}Demand predictions{% endblock %}
+{% block subtitle %}Forecast hourly rentals with the trained model, then consult every forecast made so far.{% endblock %}
+
+{% block insight_content %}
+<div class="row g-4 mb-4">
+  <div class="col-lg-4">
+    <form method="post" class="sb-card sb-card-body h-100" novalidate data-sb-submit-once>
+      {% csrf_token %}
+      <h2 class="sb-card-title mb-1">New forecast</h2>
+      <p class="small text-muted mb-3">Describe the day. The season and whether it is a working day follow from the date.</p>
+      {% if form.non_field_errors %}
+        <div class="alert alert-danger sb-alert" role="alert"><i class="bi bi-exclamation-octagon-fill" aria-hidden="true"></i><div>{{ form.non_field_errors }}</div></div>
+      {% endif %}
+      {% include "includes/field.html" with field=form.date %}
+      <div class="row g-3">
+        <div class="col-6">{% include "includes/field.html" with field=form.scope %}</div>
+        <div class="col-6">{% include "includes/field.html" with field=form.hour %}</div>
+      </div>
+      {% include "includes/field.html" with field=form.weather %}
+      <div class="row g-3">
+        <div class="col-6">{% include "includes/field.html" with field=form.temp %}</div>
+        <div class="col-6">{% include "includes/field.html" with field=form.atemp %}</div>
+        <div class="col-6">{% include "includes/field.html" with field=form.humidity %}</div>
+        <div class="col-6">{% include "includes/field.html" with field=form.windspeed %}</div>
+      </div>
+      <div class="form-check mb-4">
+        {{ form.holiday }}
+        <label class="form-check-label" for="{{ form.holiday.id_for_label }}">{{ form.holiday.label }}</label>
+      </div>
+      <button type="submit" class="btn btn-primary w-100"><i class="bi bi-lightning-charge me-1" aria-hidden="true"></i> Generate forecast</button>
+    </form>
+  </div>
+
+  <div class="col-lg-8">
+    {% if forecast %}
+      <section class="sb-card sb-card-body" aria-labelledby="forecast-title">
+        <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+          <div>
+            <h2 id="forecast-title" class="sb-card-title mb-0">Forecast for {{ day|date:"l j F Y" }}</h2>
+            <p class="small text-muted mb-0">Predicted rentals per hour, latest forecast of each hour.</p>
+          </div>
+          <span class="sb-status sb-status-{% if forecast.sample.workingday %}ACTIVE{% else %}RESERVED{% endif %}">{% if forecast.sample.workingday %}Working day{% else %}Day off{% endif %}</span>
+        </div>
+        <div class="row g-3 mb-3">
+          <div class="col-4"><div class="sb-stat-value">{{ forecast.total|floatformat:"0g" }}</div><div class="sb-stat-label">Expected rentals{% if not forecast.complete %} ({{ forecast.hours }} h){% endif %}</div></div>
+          <div class="col-4"><div class="sb-stat-value">{{ forecast.peak_hour|stringformat:"02d" }}:00</div><div class="sb-stat-label">Busiest hour · {{ forecast.peak_value }}</div></div>
+          <div class="col-4"><div class="sb-stat-value">{{ forecast.quietest_hour|stringformat:"02d" }}:00</div><div class="sb-stat-label">Quietest hour</div></div>
+        </div>
+        {% include "intelligence/_line_chart.html" with chart=forecast.chart chart_id="forecast" title="Predicted rentals per hour" summary=forecast.summary %}
+        <p class="small text-muted mt-3 mb-0">
+          Assumed weather: {{ forecast.sample.get_weather_display|lower }}, {{ forecast.sample.temp|floatformat:0 }}°C,
+          humidity {{ forecast.sample.humidity }}%, wind {{ forecast.sample.windspeed|floatformat:0 }} km/h.
+          Model: {{ forecast.sample.model_name }}.
+          {% if not forecast.complete %}Only {{ forecast.hours }} of 24 hours have been forecast for this day.{% endif %}
+        </p>
+      </section>
+    {% else %}
+      <section class="sb-card sb-empty h-100 d-flex flex-column justify-content-center">
+        <span class="sb-icon-tile mx-auto mb-3" aria-hidden="true"><i class="bi bi-graph-up-arrow"></i></span>
+        <h2 class="h5">No forecast yet</h2>
+        <p class="text-muted mb-0">Fill in the form and generate your first forecast. It will appear here as a chart.</p>
+      </section>
+    {% endif %}
+  </div>
+</div>
+
+<p class="small text-muted mb-4">
+  <i class="bi bi-info-circle me-1" aria-hidden="true"></i>
+  The model ({{ model.name }}{% if model.trained_at %}, trained {{ model.trained_at|date:"j M Y" }}{% endif %}) learnt from Capital Bikeshare
+  demand in 2011–2012. Forecasts show typical city-wide demand for the conditions you give, and treat future years like the latest year it knows.
+</p>
+
+<section class="sb-card" aria-labelledby="history-title">
+  <div class="sb-card-body pb-2"><h2 id="history-title" class="sb-card-title">Forecast history</h2></div>
+  {% if page.object_list %}
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead><tr>
+          <th scope="col">Hour forecast</th><th scope="col" class="text-end">Predicted</th><th scope="col">Weather</th>
+          <th scope="col" class="text-end">Temp</th><th scope="col">Requested by</th><th scope="col">Made on</th>
+        </tr></thead>
+        <tbody>
+          {% for p in page %}
+            <tr>
+              <td class="text-nowrap"><a href="?date={{ p.target_datetime|date:'Y-m-d' }}">{{ p.target_datetime|date:"D j M Y, H:i" }}</a></td>
+              <td class="text-end fw-semibold">{{ p.predicted_count|floatformat:0 }}</td>
+              <td>{{ p.get_weather_display }}</td>
+              <td class="text-end text-nowrap">{{ p.temp|floatformat:0 }}°C</td>
+              <td>{{ p.requested_by.get_full_name|default:p.requested_by.username|default:"—" }}</td>
+              <td class="text-nowrap text-muted small">{{ p.created_at|date:"j M Y, H:i" }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% if page.has_other_pages %}
+      <nav class="d-flex justify-content-between align-items-center p-3 border-top" aria-label="History pages">
+        {% if page.has_previous %}<a class="btn btn-soft btn-sm" href="?page={{ page.previous_page_number }}{% if day %}&date={{ day|date:'Y-m-d' }}{% endif %}"><i class="bi bi-chevron-left" aria-hidden="true"></i> Newer</a>{% else %}<span></span>{% endif %}
+        <span class="small text-muted">Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+        {% if page.has_next %}<a class="btn btn-soft btn-sm" href="?page={{ page.next_page_number }}{% if day %}&date={{ day|date:'Y-m-d' }}{% endif %}">Older <i class="bi bi-chevron-right" aria-hidden="true"></i></a>{% else %}<span></span>{% endif %}
+      </nav>
+    {% endif %}
+  {% else %}
+    <div class="sb-card-body pt-0"><p class="text-muted mb-0">Nothing has been forecast yet.</p></div>
+  {% endif %}
+</section>
+{% endblock %}

@@ -37,6 +37,8 @@ class Reservation(models.Model):
 
     # Customers can cancel until this long before the start of the slot.
     CANCELLATION_DEADLINE = timedelta(minutes=30)
+    # The ride can be started this long before the slot begins (US-21).
+    START_EARLY = timedelta(minutes=15)
 
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="reservations")
     bike = models.ForeignKey(Bike, on_delete=models.PROTECT, related_name="reservations")
@@ -95,6 +97,16 @@ class Reservation(models.Model):
     @property
     def is_upcoming(self) -> bool:
         return (self.is_confirmed and self.end_at > timezone.now()) or self.is_awaiting_payment
+
+    @property
+    def ride_opens_at(self):
+        return self.start_at - self.START_EARLY
+
+    @property
+    def can_start_ride(self) -> bool:
+        """Paid, not used yet, and now is between the opening of the ride and the end of the slot."""
+        now = timezone.now()
+        return self.is_confirmed and self.ride_opens_at <= now < self.end_at
 
     @property
     def can_be_cancelled(self) -> bool:

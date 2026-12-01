@@ -54,6 +54,19 @@
     });
   });
 
+  // ---- Live "time ridden" on the ride pages -----------------------------------------
+  var tickers = document.querySelectorAll("[data-sb-since]");
+  function tick() {
+    tickers.forEach(function (el) {
+      var started = Date.parse(el.dataset.sbSince);
+      if (isNaN(started)) return;
+      var minutes = Math.max(0, Math.floor((Date.now() - started) / 60000));
+      var h = Math.floor(minutes / 60), m = minutes % 60;
+      el.textContent = h && m ? h + " h " + m + " min" : h ? h + " h" : m + " min";
+    });
+  }
+  if (tickers.length) { tick(); setInterval(tick, 30000); }
+
   // ---- Prevent double submits ----------------------------------------------------
   document.querySelectorAll("form[data-sb-submit-once]").forEach(function (form) {
     form.addEventListener("submit", function () {

@@ -1,0 +1,14 @@
+{% comment %}Ranked horizontal bars from charts.ranked_bars(). Usage: {% include "intelligence/_ranked_bars.html" with bars=bars empty="No data yet." %}{% endcomment %}
+{% if bars %}
+  <ul class="viz-rank">
+    {% for bar in bars %}
+      <li>
+        <span class="name">{{ bar.name }}</span>
+        <span class="value">{{ bar.value }}{% if bar.unit %} <span class="text-muted fw-normal small">{{ bar.unit }}</span>{% endif %}</span>
+        <span class="track" aria-hidden="true"><span class="fill" style="width: {{ bar.pct }}%"></span></span>
+      </li>
+    {% endfor %}
+  </ul>
+{% else %}
+  <p class="text-muted mb-0">{{ empty|default:"No data yet." }}</p>
+{% endif %}

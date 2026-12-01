@@ -1,0 +1,118 @@
+{% extends "base.html" %}
+{% load smartbike %}
+
+{% block title %}My rentals · SmartBike AI{% endblock %}
+
+{% block content %}
+<div class="container pb-4">
+  <div class="mx-auto" style="max-width: 52rem;">
+    <header class="sb-page-header d-flex flex-column flex-sm-row justify-content-between align-items-sm-end gap-3">
+      <div>
+        <h1 class="h2 mb-1">My rentals</h1>
+        <p class="text-muted mb-0">Your ride in progress and the history of your past rides.</p>
+      </div>
+      <a class="btn btn-soft" href="{% url 'rentals:reservation_list' %}"><i class="bi bi-calendar-check me-1" aria-hidden="true"></i> My reservations</a>
+    </header>
+
+    {% if current %}
+      <section class="sb-card sb-card-body mb-4 border-brand" aria-labelledby="current-ride-title">
+        <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+          <h2 id="current-ride-title" class="h5 mb-0">Ride in progress</h2>
+          <span class="sb-status sb-status-IN_USE"><i class="bi bi-bicycle" aria-hidden="true"></i> In use</span>
+        </div>
+        <dl class="sb-summary mb-4">
+          <dt>Bike</dt><dd>{{ current.bike.code }} · {{ current.bike.get_bike_type_display }}</dd>
+          <dt>Picked up at</dt><dd>{{ current.start_station.name }}</dd>
+          <dt>Since</dt><dd>{{ current.started_at|date:"D j M, H:i" }}</dd>
+          <dt>Time ridden</dt><dd><span data-sb-since="{{ current.started_at|date:'c' }}">{{ current.elapsed|duration }}</span></dd>
+          <dt class="total">Price so far</dt><dd class="total">{{ current.cost_so_far|money }}</dd>
+        </dl>
+        {% if current.extra_so_far %}
+          <p class="small text-muted"><i class="bi bi-info-circle me-1" aria-hidden="true"></i>
+            Your booking is already paid. {{ current.extra_so_far|money }} will be charged on top for the extra time.</p>
+        {% endif %}
+        <div class="d-flex justify-content-end">
+          <a class="btn btn-primary btn-lg" href="{% url 'rentals:rental_return' current.pk %}"><i class="bi bi-box-arrow-in-down me-1" aria-hidden="true"></i> Return the bike</a>
+        </div>
+      </section>
+    {% elif ready %}
+      <section class="mb-4" aria-labelledby="ready-title">
+        <h2 id="ready-title" class="h5 mb-3">Ready to ride</h2>
+        {% for reservation in ready %}
+          <div class="sb-card sb-booking mb-3">
+            <div class="flex-grow-1 min-w-0">
+              <h3 class="h6 mb-1">{{ reservation.bike.code }} <span class="text-muted fw-normal">· {{ reservation.bike.get_bike_type_display }}</span></h3>
+              <p class="mb-0 text-muted small">
+                <i class="bi bi-geo-alt me-1" aria-hidden="true"></i>{{ reservation.station.name }}
+                · {{ reservation.start_at|date:"D j M" }}, {{ reservation.start_at|time:"H:i" }} → {{ reservation.end_at|time:"H:i" }}
+              </p>
+            </div>
+            <form method="post" action="{% url 'rentals:rental_start' reservation.pk %}" data-sb-submit-once class="ms-auto">
+              {% csrf_token %}
+              <button type="submit" class="btn btn-primary">Start ride</button>
+            </form>
+          </div>
+        {% endfor %}
+      </section>
+    {% endif %}
+
+    {% if totals.rides %}
+      <div class="row g-3 mb-4">
+        <div class="col-4"><div class="sb-card sb-card-body h-100"><div class="sb-stat-value">{{ totals.rides }}</div><div class="sb-stat-label">Completed ride{{ totals.rides|pluralize }}</div></div></div>
+        <div class="col-4"><div class="sb-card sb-card-body h-100"><div class="sb-stat-value">{{ totals.time|duration }}</div><div class="sb-stat-label">Time ridden</div></div></div>
+        <div class="col-4"><div class="sb-card sb-card-body h-100"><div class="sb-stat-value">{{ totals.spent|money }}</div><div class="sb-stat-label">Spent</div></div></div>
+      </div>
+    {% endif %}
+
+    <section aria-labelledby="history-title">
+      <h2 id="history-title" class="h5 mb-3">History</h2>
+      {% if page.object_list %}
+        <div class="sb-card">
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+              <thead>
+                <tr>
+                  <th scope="col">Date</th>
+                  <th scope="col">Bike</th>
+                  <th scope="col">Route</th>
+                  <th scope="col">Duration</th>
+                  <th scope="col" class="text-end">Price</th>
+                  <th scope="col">Status</th>
+                  <th scope="col"><span class="visually-hidden">Receipt</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for rental in page %}
+                  <tr>
+                    <td class="text-nowrap">{{ rental.started_at|date:"D j M Y" }}<div class="small text-muted">{{ rental.started_at|time:"H:i" }}{% if rental.ended_at %} → {{ rental.ended_at|time:"H:i" }}{% endif %}</div></td>
+                    <td class="text-nowrap">{{ rental.bike.code }}</td>
+                    <td>{{ rental.start_station.name }}{% if rental.end_station %} <i class="bi bi-arrow-right mx-1" aria-label="to"></i> {{ rental.end_station.name }}{% endif %}</td>
+                    <td class="text-nowrap">{% if rental.ended_at %}{{ rental.duration|duration }}{% else %}<span class="text-muted">—</span>{% endif %}</td>
+                    <td class="text-end text-nowrap">{% if rental.total_price is not None %}{{ rental.total_price|money }}{% else %}<span class="text-muted">—</span>{% endif %}</td>
+                    <td><span class="sb-status sb-status-{{ rental.status }}">{{ rental.get_status_display }}</span></td>
+                    <td class="text-end"><a class="btn btn-link btn-sm px-0" href="{% url 'rentals:rental_detail' rental.pk %}">Receipt<span class="visually-hidden"> for {{ rental.started_at|date:"j M" }}</span></a></td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+        {% if page.has_other_pages %}
+          <nav class="d-flex justify-content-between align-items-center mt-3" aria-label="History pages">
+            {% if page.has_previous %}<a class="btn btn-soft btn-sm" href="?page={{ page.previous_page_number }}"><i class="bi bi-chevron-left" aria-hidden="true"></i> Newer</a>{% else %}<span></span>{% endif %}
+            <span class="small text-muted">Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+            {% if page.has_next %}<a class="btn btn-soft btn-sm" href="?page={{ page.next_page_number }}">Older <i class="bi bi-chevron-right" aria-hidden="true"></i></a>{% else %}<span></span>{% endif %}
+          </nav>
+        {% endif %}
+      {% else %}
+        <div class="sb-card sb-empty">
+          <span class="sb-icon-tile" aria-hidden="true"><i class="bi bi-clock-history"></i></span>
+          <h3 class="h5">No rides yet</h3>
+          <p class="text-muted mb-3">Book a bike, pay, then start your ride. Your finished rides will show up here.</p>
+          <a class="btn btn-primary" href="{% url 'rentals:search' %}">Find a bike</a>
+        </div>
+      {% endif %}
+    </section>
+  </div>
+</div>
+{% endblock %}
