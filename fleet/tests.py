@@ -219,3 +219,19 @@ def test_seed_demo_loads_every_kind_of_data_once():
     counts = (Reservation.objects.count(), Rental.objects.count())
     call_command("seed_demo")  # second run changes nothing
     assert (Reservation.objects.count(), Rental.objects.count()) == counts
+
+
+def test_station_map_tiles_follow_the_openstreetmap_usage_policy():
+    """Tiles need a Referer (the site's own policy is same-origin, which sends none) and a single tile host."""
+    from django.contrib.staticfiles import finders
+
+    script = open(finders.find("js/stations-map.js"), encoding="utf-8").read()
+    assert "https://tile.openstreetmap.org/{z}/{x}/{y}.png" in script
+    assert "{s}.tile.openstreetmap.org" not in script
+    assert 'referrerPolicy: "strict-origin-when-cross-origin"' in script
+
+
+def test_station_pages_load_the_map_script(client, station):
+    for url in (reverse("fleet:station_list"), reverse("fleet:station_detail", args=[station.pk])):
+        html = client.get(url).content.decode()
+        assert "leaflet@1.9.4" in html and "js/stations-map.js" in html  # referrerPolicy needs Leaflet >= 1.9

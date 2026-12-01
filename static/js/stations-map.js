@@ -9,8 +9,13 @@
   if (!points.length) return;
 
   var map = L.map(el, { scrollWheelZoom: false, zoomControl: true });
-  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+  // OpenStreetMap's tile usage policy: one tile host (no a/b/c subdomains) and a Referer header on every
+  // request. The site's own Referrer-Policy is "same-origin", which would send no Referer to
+  // tile.openstreetmap.org and get every tile answered with "403 Access blocked". So the tile requests
+  // (only those) send the origin of this site, never the full page address.
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
     maxZoom: 19,
+    referrerPolicy: "strict-origin-when-cross-origin",
     attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
   }).addTo(map);
 
