@@ -1,0 +1,19 @@
+# Render Blueprint: free web service. The database lives on Neon (set DATABASE_URL in the dashboard).
+services:
+  - type: web
+    name: smartbike-ai
+    runtime: python
+    plan: free
+    branch: prod
+    buildCommand: ./build.sh
+    # One worker keeps memory under the 512 MB free-tier limit (pandas + scikit-learn + xgboost).
+    startCommand: gunicorn config.wsgi:application --workers 1 --threads 2 --timeout 120
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.13.5
+      - key: DJANGO_DEBUG
+        value: "False"
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false

@@ -5,6 +5,7 @@ production security settings at the bottom of this file are applied.
 """
 import os
 from pathlib import Path
+from urllib.parse import unquote, urlparse
 
 from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
@@ -31,6 +32,10 @@ def env_list(name, default=""):
 SECRET_KEY = env("DJANGO_SECRET_KEY", required=True)
 DEBUG = env_bool("DJANGO_DEBUG", False)
 ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1")
+# Render exposes the public hostname of the service; trust it automatically.
+RENDER_EXTERNAL_HOSTNAME = env("RENDER_EXTERNAL_HOSTNAME")
+if RENDER_EXTERNAL_HOSTNAME:
+    ALLOWED_HOSTS.append(RENDER_EXTERNAL_HOSTNAME)
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -50,6 +55,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "whitenoise.middleware.WhiteNoiseMiddleware",  # serves collected static files in production
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -77,19 +83,48 @@ TEMPLATES = [
 
 WSGI_APPLICATION = "config.wsgi.application"
 
-DATABASES = {
-    "default": {
+def _database_from_env():
+    """Build the Postgres settings.
+
+    Set DATABASE_URL (e.g. the Neon connection string) to use a hosted database; otherwise the
+    POSTGRES_* variables are used (local development).
+    """
+    url = env("DATABASE_URL")
+    if url:
+        parsed = urlparse(url)
+        config = {
+            "NAME": parsed.path.lstrip("/"),
+            "USER": unquote(parsed.username or ""),
+            "PASSWORD": unquote(parsed.password or ""),
+            "HOST": parsed.hostname or "localhost",
+            "PORT": str(parsed.port or 5432),
+        }
+        # Neon requires SSL. Its "-pooler" host runs PgBouncer in transaction mode, which cannot
+        # use server-side cursors.
+        config["OPTIONS"] = {"sslmode": env("POSTGRES_SSLMODE", "require")}
+        config["DISABLE_SERVER_SIDE_CURSORS"] = "-pooler" in config["HOST"]
+    else:
+        config = {
+            "NAME": env("POSTGRES_DB", "smartbike"),
+            "USER": env("POSTGRES_USER", "postgres"),
+            "PASSWORD": env("POSTGRES_PASSWORD", ""),
+            "HOST": env("POSTGRES_HOST", "localhost"),
+            "PORT": env("POSTGRES_PORT", "5432"),
+        }
+        if env("POSTGRES_SSLMODE"):
+            config["OPTIONS"] = {"sslmode": env("POSTGRES_SSLMODE")}
+    return {
         "ENGINE": "django.db.backends.postgresql",
-        "NAME": env("POSTGRES_DB", "smartbike"),
-        "USER": env("POSTGRES_USER", "postgres"),
-        "PASSWORD": env("POSTGRES_PASSWORD", ""),
-        "HOST": env("POSTGRES_HOST", "localhost"),
-        "PORT": env("POSTGRES_PORT", "5432"),
+        **config,
         "CONN_MAX_AGE": int(env("POSTGRES_CONN_MAX_AGE", "60")),
+        # Neon suspends idle databases: drop dead pooled connections instead of failing a request.
+        "CONN_HEALTH_CHECKS": True,
         # Booking and payment operations rely on transactions (BE-62).
         "ATOMIC_REQUESTS": False,
     }
-}
+
+
+DATABASES = {"default": _database_from_env()}
 
 AUTH_USER_MODEL = "accounts.User"
 # Users can log in with their username or their email address.
@@ -116,6 +151,10 @@ USE_TZ = True
 STATIC_URL = "static/"
 STATICFILES_DIRS = [BASE_DIR / "static"]
 STATIC_ROOT = BASE_DIR / "staticfiles"
+STORAGES = {
+    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    "staticfiles": {"BACKEND": "whitenoise.storage.CompressedStaticFilesStorage"},
+}
 MEDIA_URL = "media/"
 MEDIA_ROOT = BASE_DIR / "media"
 

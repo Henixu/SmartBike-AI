@@ -3,6 +3,8 @@ Django>=5.2,<5.3
 djangorestframework>=3.16
 psycopg[binary]>=3.2
 python-dotenv>=1.0
+gunicorn>=23.0
+whitenoise>=6.7
 
 # Machine learning
 pandas>=2.2
