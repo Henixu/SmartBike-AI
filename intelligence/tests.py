@@ -9,7 +9,7 @@ from intelligence.ml.make_splits import select_test_days, split, validate_split
 from intelligence.ml.preprocessing import (
     MODEL_FEATURES, add_temporal_features, build_preprocessor, clean, load_raw, validate,
 )
-from intelligence.ml.train import build_models, rmsle
+from intelligence.ml.train import build_all_models, evaluate_model
 
 
 @pytest.fixture(scope="module")
@@ -91,32 +91,37 @@ def test_preprocessor_handles_unseen_category(cleaned):
 
 # --- US-04: training and comparison ------------------------------------------
 
-def test_rmsle_known_values():
-    assert rmsle([0, 10, 100], [0, 10, 100]) == 0
-    assert rmsle([np.e - 1], [0]) == pytest.approx(1.0)  # log1p(e - 1) = 1
-    assert rmsle([5], [-3]) == rmsle([5], [0])  # negative predictions are clipped
+def test_evaluate_model_known_values():
+    perfect = evaluate_model([10, 20, 30], [10, 20, 30])
+    assert perfect == {"mae": 0, "mse": 0, "rmse": 0, "r2": 1}
+    off = evaluate_model([10, 20], [12, 16])  # misses of 2 and 4
+    assert off["mae"] == 3 and off["mse"] == 10 and off["rmse"] == pytest.approx(3.16, abs=0.01)
+    assert evaluate_model([5, 8], [-3, 8]) == evaluate_model([5, 8], [0, 8])  # negative predictions are clipped
 
 
 @pytest.fixture(scope="module")
 def trained(cleaned):
     train, test = split(cleaned)
-    models = build_models()
-    fitted = {name: models[name].fit(train[MODEL_FEATURES], train[TARGET])
-              for name in ("baseline_hourly_profile", "hist_gradient_boosting")}
+    models = build_all_models()
+    fitted = {name: models[name].fit(train[MODEL_FEATURES], train[TARGET]) for name in ("ridge", "xgboost")}
     return fitted, test
 
 
-def test_best_model_beats_baseline(trained):
+def test_the_three_models_are_built():
+    assert list(build_all_models()) == ["ridge", "random_forest", "xgboost"]
+
+
+def test_xgboost_beats_ridge(trained):
     fitted, test = trained
-    baseline = rmsle(test[TARGET], fitted["baseline_hourly_profile"].predict(test[MODEL_FEATURES]))
-    boosting = rmsle(test[TARGET], fitted["hist_gradient_boosting"].predict(test[MODEL_FEATURES]))
-    assert boosting < 0.4 < baseline
+    scores = {name: evaluate_model(test[TARGET], model.predict(test[MODEL_FEATURES])) for name, model in fitted.items()}
+    assert scores["xgboost"]["r2"] > 0.9 > scores["ridge"]["r2"]
+    assert scores["xgboost"]["rmse"] < scores["ridge"]["rmse"]
 
 
 # --- US-05: saving with joblib -------------------------------------------------
 
 def test_model_survives_joblib_round_trip(trained, tmp_path):
-    model = trained[0]["hist_gradient_boosting"]
+    model = trained[0]["xgboost"]
     sample = trained[1][MODEL_FEATURES].head(50)
     joblib.dump(model, tmp_path / "model.pkl")
     reloaded = joblib.load(tmp_path / "model.pkl")
@@ -125,13 +130,31 @@ def test_model_survives_joblib_round_trip(trained, tmp_path):
 
 @pytest.mark.skipif(not MODEL_FILE.exists(), reason="run python -m intelligence.ml.train first")
 def test_saved_model_predicts_from_raw_records():
-    from intelligence.ml.predict import predict_demand
+    from intelligence.ml.predict import predict_hourly_rentals
 
     weather = {"season": 3, "holiday": 0, "workingday": 1, "weather": 1,
                "temp": 25.0, "atemp": 28.0, "humidity": 50, "windspeed": 10.0}
-    rush_hour, night = predict_demand([{"datetime": "2012-07-10 08:00:00", **weather},
-                                       {"datetime": "2012-07-10 04:00:00", **weather}])
+    rush_hour, night = predict_hourly_rentals([{"datetime": "2012-07-10 08:00:00", **weather},
+                                               {"datetime": "2012-07-10 04:00:00", **weather}])
     assert rush_hour > night >= 0
+
+
+@pytest.mark.skipif(not MODEL_FILE.exists(), reason="run python -m intelligence.ml.train first")
+@pytest.mark.parametrize("model_key", ["ridge", "random_forest", "xgboost"])
+def test_each_saved_model_can_be_chosen(model_key):
+    from intelligence.ml.predict import predict_hourly_rentals
+
+    weather = {"season": 3, "holiday": 0, "workingday": 1, "weather": 1,
+               "temp": 25.0, "atemp": 28.0, "humidity": 50, "windspeed": 10.0}
+    [count] = predict_hourly_rentals([{"datetime": "2012-07-10 08:00:00", **weather}], model_key=model_key)
+    assert count >= 0
+
+
+def test_an_unknown_model_key_is_refused():
+    from intelligence.ml.predict import predict_hourly_rentals
+
+    with pytest.raises(ValueError):
+        predict_hourly_rentals([], model_key="neural_network")
 
 
 # --- US-07: stored predictions -------------------------------------------------
@@ -148,7 +171,7 @@ def test_demand_prediction_round_trip_uses_local_hour():
     local_8am = datetime(2026, 7, 10, 8, tzinfo=ZoneInfo(settings.TIME_ZONE))
     saved = DemandPrediction.objects.create(
         target_datetime=local_8am, season=3, workingday=True, weather=1,
-        temp=25, atemp=28, humidity=50, windspeed=10, predicted_count=480.0, model_name="hist_gradient_boosting",
+        temp=25, atemp=28, humidity=50, windspeed=10, predicted_count=480.0, model_name="xgboost",
     )
     record = DemandPrediction.objects.get(pk=saved.pk).as_model_input()
     assert record["datetime"].hour == 8  # stored in UTC, sent to the model in local time

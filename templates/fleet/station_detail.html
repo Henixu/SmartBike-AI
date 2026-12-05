@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+{% load smartbike %}
+
+{% block title %}{{ station.name }} · SmartBike AI{% endblock %}
+{% block extra_head %}
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+{% endblock %}
+
+{% block content %}
+<div class="container pb-4">
+  <header class="sb-page-header">
+    <nav aria-label="breadcrumb">
+      <ol class="breadcrumb sb-breadcrumb mb-2">
+        <li class="breadcrumb-item"><a href="{% url 'fleet:station_list' %}">Stations</a></li>
+        <li class="breadcrumb-item active" aria-current="page">{{ station.name }}</li>
+      </ol>
+    </nav>
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-end gap-3">
+      <div>
+        <h1 class="h2 mb-1">{{ station.name }}
+          {% if not station.is_active %}<span class="sb-status sb-status-RETIRED align-middle ms-1">Closed</span>{% endif %}
+        </h1>
+        <p class="text-muted mb-0"><i class="bi bi-geo-alt me-1" aria-hidden="true"></i>{{ station.address|default:"Address not set" }}</p>
+      </div>
+      <div class="d-flex gap-2">
+        {% if user.is_authenticated and user.is_platform_admin %}
+          <a class="btn btn-soft" href="{% url 'fleet:station_edit' station.pk %}"><i class="bi bi-pencil me-1" aria-hidden="true"></i> Edit</a>
+        {% endif %}
+        {% if station.is_active %}
+          <a class="btn btn-primary" href="{% url 'rentals:search' %}?station={{ station.pk }}"><i class="bi bi-calendar-plus me-1" aria-hidden="true"></i> Book a bike here</a>
+        {% endif %}
+      </div>
+    </div>
+  </header>
+
+  <div class="row g-4">
+    <div class="col-lg-4 d-grid gap-4 align-content-start">
+      <div id="station-map" class="sb-map sb-map-sm" role="region" aria-label="Location of {{ station.name }}"></div>
+      <section class="sb-card sb-card-body" aria-labelledby="occupancy-title">
+        <h2 id="occupancy-title" class="sb-card-title mb-3">Right now</h2>
+        <dl class="row g-3 mb-3">
+          <div class="col-4 d-flex flex-column-reverse"><dt class="sb-stat-label fw-normal">Classic</dt><dd class="sb-stat-value mb-0">{{ available_classic }}</dd></div>
+          <div class="col-4 d-flex flex-column-reverse"><dt class="sb-stat-label fw-normal">Electric</dt><dd class="sb-stat-value mb-0">{{ available_electric }}</dd></div>
+          <div class="col-4 d-flex flex-column-reverse"><dt class="sb-stat-label fw-normal">Free docks</dt><dd class="sb-stat-value mb-0">{{ free_docks }}</dd></div>
+        </dl>
+        {% with used=docked|percent_of:station.capacity %}
+          <div class="d-flex justify-content-between small text-muted mb-1"><span>Docks used</span><span>{{ docked }} / {{ station.capacity }}</span></div>
+          <div class="sb-meter {% if used >= 90 %}sb-meter-danger{% elif used >= 75 %}sb-meter-warn{% endif %}" role="progressbar"
+               aria-label="Docks used" aria-valuenow="{{ used }}" aria-valuemin="0" aria-valuemax="100"><span style="width: {{ used }}%"></span></div>
+        {% endwith %}
+      </section>
+    </div>
+
+    <div class="col-lg-8">
+      <section aria-labelledby="bikes-title">
+        <div class="d-flex justify-content-between align-items-end mb-3">
+          <div>
+            <h2 id="bikes-title" class="h5 mb-1">Bikes available now</h2>
+            <p class="small text-muted mb-0">Free for at least the next {{ window_minutes }} minutes.</p>
+          </div>
+        </div>
+
+        {% if available_bikes %}
+          <div class="row g-3">
+            {% for bike in available_bikes %}
+              <div class="col-sm-6 col-xl-4">
+                <article class="sb-card sb-bike">
+                  <div class="d-flex align-items-center gap-3">
+                    <span class="sb-bike-icon {% if bike.bike_type == 'ELECTRIC' %}electric{% endif %}" aria-hidden="true">
+                      <i class="bi {% if bike.bike_type == 'ELECTRIC' %}bi-lightning-charge-fill{% else %}bi-bicycle{% endif %}"></i>
+                    </span>
+                    <div>
+                      <h3 class="h6 mb-0">{{ bike.code }}</h3>
+                      <span class="small text-muted">{{ bike.get_bike_type_display }}</span>
+                    </div>
+                  </div>
+                  {% if bike.battery_level is not None %}
+                    <div>
+                      <div class="d-flex justify-content-between small text-muted mb-1"><span><i class="bi bi-battery-half me-1" aria-hidden="true"></i>Battery</span><span>{{ bike.battery_level }}%</span></div>
+                      <div class="sb-meter {% if bike.battery_level < 20 %}sb-meter-danger{% elif bike.battery_level < 50 %}sb-meter-warn{% endif %}"
+                           role="progressbar" aria-label="Battery" aria-valuenow="{{ bike.battery_level }}" aria-valuemin="0" aria-valuemax="100">
+                        <span style="width: {{ bike.battery_level }}%"></span>
+                      </div>
+                    </div>
+                  {% endif %}
+                  <div class="d-flex justify-content-between align-items-center mt-auto pt-1">
+                    <span><strong>{{ bike.hourly_rate|money }}</strong> <span class="text-muted small">/ hour</span></span>
+                    <a class="btn btn-soft btn-sm" href="{% url 'rentals:search' %}?station={{ station.pk }}&bike_type={{ bike.bike_type }}">Book</a>
+                  </div>
+                </article>
+              </div>
+            {% endfor %}
+          </div>
+        {% else %}
+          <div class="sb-card sb-empty">
+            <span class="sb-icon-tile" aria-hidden="true"><i class="bi bi-hourglass-split"></i></span>
+            <h3 class="h5">No bike free right now</h3>
+            <p class="text-muted mb-3">Bikes come back all the time. Book one for later or try a nearby station.</p>
+            <div class="d-flex flex-wrap gap-2 justify-content-center">
+              <a class="btn btn-primary" href="{% url 'rentals:search' %}?station={{ station.pk }}">Book for later</a>
+              <a class="btn btn-soft" href="{% url 'fleet:station_list' %}">All stations</a>
+            </div>
+          </div>
+        {% endif %}
+      </section>
+    </div>
+  </div>
+</div>
+{{ map_points|json_script:"station-points" }}
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+{% load static %}<script src="{% static 'js/stations-map.js' %}"></script>
+{% endblock %}

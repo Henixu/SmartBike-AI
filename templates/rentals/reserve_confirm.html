@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% load smartbike %}
+
+{% block title %}Confirm reservation · SmartBike AI{% endblock %}
+
+{% block content %}
+<div class="container pb-4">
+  <div class="mx-auto" style="max-width: 44rem;">
+    <header class="sb-page-header">
+      <nav aria-label="breadcrumb">
+        <ol class="breadcrumb sb-breadcrumb mb-2">
+          <li class="breadcrumb-item"><a href="{{ back_url }}">Find a bike</a></li>
+          <li class="breadcrumb-item active" aria-current="page">Confirm</li>
+        </ol>
+      </nav>
+      <h1 class="h2 mb-1">Confirm your reservation</h1>
+      <p class="text-muted mb-0">Check the details. Next you pay with the sandbox card to confirm the booking.</p>
+    </header>
+
+    <div class="sb-card">
+      <div class="sb-card-body">
+        <div class="d-flex align-items-center gap-3 mb-4">
+          <span class="sb-bike-icon {% if bike.bike_type == 'ELECTRIC' %}electric{% endif %}" style="width:3.25rem;height:3.25rem;font-size:1.5rem" aria-hidden="true">
+            <i class="bi {% if bike.bike_type == 'ELECTRIC' %}bi-lightning-charge-fill{% else %}bi-bicycle{% endif %}"></i>
+          </span>
+          <div>
+            <h2 class="h5 mb-0">{{ bike.code }} <span class="text-muted fw-normal">· {{ bike.get_bike_type_display }}</span></h2>
+            <p class="mb-0 text-muted"><i class="bi bi-geo-alt me-1" aria-hidden="true"></i><strong class="text-body">{{ bike.station.name }}</strong>{% if bike.station.address %} · {{ bike.station.address }}{% endif %}</p>
+          </div>
+        </div>
+
+        <dl class="sb-summary">
+          <dt>Date</dt><dd>{{ start|date:"l j F Y" }}</dd>
+          <dt>Pick-up</dt><dd>{{ start|time:"H:i" }}</dd>
+          <dt>Return by</dt><dd>{{ end|time:"H:i" }}{% if start|date:"Ymd" != end|date:"Ymd" %} <span class="text-muted fw-normal">(next day)</span>{% endif %}</dd>
+          <dt>Duration</dt><dd>{{ duration|duration }}</dd>
+          <dt>Rate</dt><dd>{{ bike.hourly_rate|money }} / hour</dd>
+          {% if bike.battery_level is not None %}<dt>Battery now</dt><dd>{{ bike.battery_level }}%</dd>{% endif %}
+          <dt class="total">Estimated price</dt><dd class="total">{{ price|money }}</dd>
+        </dl>
+      </div>
+
+      <div class="sb-card-body border-top bg-brand-soft" style="border-radius: 0 0 var(--sb-radius) var(--sb-radius)">
+        <p class="small mb-3"><i class="bi bi-info-circle me-1" aria-hidden="true"></i>
+          The bike is held for {{ hold_minutes }} minutes while you pay. Free cancellation (with refund) until
+          <strong>{{ cancel_deadline|date:"D j M, H:i" }}</strong>.</p>
+        <form method="post" data-sb-submit-once class="d-flex flex-column-reverse flex-sm-row justify-content-end gap-2">
+          {% csrf_token %}
+          <input type="hidden" name="date" value="{{ start|date:'Y-m-d' }}">
+          <input type="hidden" name="time" value="{{ start|time:'H:i' }}">
+          <input type="hidden" name="duration" value="{{ duration_minutes }}">
+          <a class="btn btn-soft" href="{{ back_url }}">Back</a>
+          <button type="submit" class="btn btn-primary btn-lg">Continue to payment · {{ price|money }}</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

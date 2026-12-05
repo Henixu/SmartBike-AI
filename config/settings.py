@@ -39,6 +39,7 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
+    "django.contrib.postgres",  # range types + exclusion constraints (no double booking)
     "rest_framework",
     # SmartBike apps
     "accounts",
@@ -119,6 +120,9 @@ MEDIA_URL = "media/"
 MEDIA_ROOT = BASE_DIR / "media"
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+# Prices (bike hourly rates, reservation estimates) are stored as plain decimals in this currency.
+CURRENCY = env("SMARTBIKE_CURRENCY", "TND")
 
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [

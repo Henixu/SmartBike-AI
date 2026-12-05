@@ -1,0 +1,38 @@
+{% comment %}
+Column chart drawn from intelligence/charts.py:column_chart(). Usage:
+{% include "intelligence/_column_chart.html" with chart=chart chart_id="daily" title="..." summary="..." %}
+{% endcomment %}
+<figure class="viz" data-viz="column" aria-labelledby="{{ chart_id }}-title">
+  <figcaption id="{{ chart_id }}-title" class="visually-hidden">{{ title }}</figcaption>
+  <div class="viz-scroll">
+    <svg class="viz-svg" style="min-width: {{ chart.min_width }}px" viewBox="0 0 {{ chart.width }} {{ chart.height }}" role="img" aria-labelledby="{{ chart_id }}-t {{ chart_id }}-d">
+      <title id="{{ chart_id }}-t">{{ title }}</title>
+      <desc id="{{ chart_id }}-d">{{ summary }}</desc>
+      {% for t in chart.yticks %}
+        <line class="{% if forloop.first %}viz-axis{% else %}viz-grid{% endif %}" x1="{{ chart.left }}" x2="{{ chart.right }}" y1="{{ t.y }}" y2="{{ t.y }}"/>
+        <text class="viz-tick" x="{{ chart.left|add:'-8' }}" y="{{ t.y }}" text-anchor="end" dy="0.32em">{{ t.label }}</text>
+      {% endfor %}
+      {% for t in chart.xticks %}
+        <text class="viz-tick" x="{{ t.x }}" y="{{ chart.bottom|add:'20' }}" text-anchor="middle">{{ t.label }}</text>
+      {% endfor %}
+      {% for hit in chart.hits %}
+        <g class="viz-col">
+          <rect class="viz-hit" x="{{ hit.x }}" y="{{ chart.top }}" width="{{ hit.w }}" height="{{ chart.plot_h }}"
+                data-tip="{{ hit.tip }}" data-cx="{{ hit.cx }}" tabindex="0" role="img" aria-label="{{ hit.aria }}"/>
+          {% if hit.path %}<path class="viz-bar" d="{{ hit.path }}"/>{% endif %}
+        </g>
+      {% endfor %}
+      {% if chart.max_label %}<text class="viz-bar-label" x="{{ chart.max_label.x }}" y="{{ chart.max_label.y }}">{{ chart.max_label.text }}</text>{% endif %}
+    </svg>
+  </div>
+  <details class="viz-table">
+    <summary>View as table</summary>
+    <div class="table-responsive mt-2">
+      <table class="table table-sm align-middle mb-0">
+        <caption class="visually-hidden">{{ title }}</caption>
+        <thead><tr>{% for c in chart.table.columns %}<th scope="col"{% if not forloop.first %} class="text-end"{% endif %}>{{ c|default:"Item" }}</th>{% endfor %}</tr></thead>
+        <tbody>{% for row in chart.table.rows %}<tr>{% for cell in row %}{% if forloop.first %}<th scope="row">{{ cell }}</th>{% else %}<td class="text-end">{{ cell }}</td>{% endif %}{% endfor %}</tr>{% endfor %}</tbody>
+      </table>
+    </div>
+  </details>
+</figure>

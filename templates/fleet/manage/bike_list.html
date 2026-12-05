@@ -1,0 +1,117 @@
+{% extends "fleet/manage/base.html" %}
+{% load smartbike %}
+
+{% block title %}Bikes · SmartBike AI{% endblock %}
+{% block heading %}Bikes{% endblock %}
+{% block subtitle %}{{ paginator.count }} bike{{ paginator.count|pluralize }}{% if is_filtered %} match these filters{% endif %}.{% endblock %}
+{% block actions %}
+  <a class="btn btn-primary" href="{% url 'fleet:bike_create' %}"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i> New bike</a>
+{% endblock %}
+
+{% block manage_content %}
+<form method="get" class="sb-card sb-card-body py-3 mb-4" role="search" aria-label="Filter bikes">
+  <div class="row g-2 align-items-end">
+    <div class="col-12 col-md-3">
+      <label class="form-label small" for="{{ filter_form.q.id_for_label }}">Search</label>
+      {{ filter_form.q }}
+    </div>
+    <div class="col-6 col-md-2">
+      <label class="form-label small" for="{{ filter_form.status.id_for_label }}">Status</label>
+      {{ filter_form.status }}
+    </div>
+    <div class="col-6 col-md-2">
+      <label class="form-label small" for="{{ filter_form.bike_type.id_for_label }}">Type</label>
+      {{ filter_form.bike_type }}
+    </div>
+    <div class="col-12 col-md-3">
+      <label class="form-label small" for="{{ filter_form.station.id_for_label }}">Station</label>
+      {{ filter_form.station }}
+    </div>
+    <div class="col-12 col-md-2 d-flex gap-2">
+      <button type="submit" class="btn btn-primary flex-grow-1">Filter</button>
+      {% if is_filtered %}<a class="btn btn-soft" href="{% url 'fleet:bike_list' %}" aria-label="Clear filters"><i class="bi bi-x-lg" aria-hidden="true"></i></a>{% endif %}
+    </div>
+  </div>
+</form>
+
+<section class="sb-card">
+  {% if bikes %}
+  <div class="table-responsive">
+    <table class="table sb-table">
+      <thead>
+        <tr>
+          <th scope="col">Bike</th>
+          <th scope="col">Station</th>
+          <th scope="col" class="d-none d-md-table-cell">Battery</th>
+          <th scope="col" class="text-end d-none d-lg-table-cell">Price / h</th>
+          <th scope="col">Status</th>
+          <th scope="col" class="text-end d-none d-sm-table-cell"><span class="visually-hidden">Actions</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for bike in bikes %}
+          <tr>
+            <td>
+              <div class="d-flex align-items-center gap-2">
+                <span class="sb-bike-icon {% if bike.bike_type == 'ELECTRIC' %}electric{% endif %}" style="width:2rem;height:2rem;font-size:1rem" aria-hidden="true">
+                  <i class="bi {% if bike.bike_type == 'ELECTRIC' %}bi-lightning-charge-fill{% else %}bi-bicycle{% endif %}"></i>
+                </span>
+                <div>
+                  <a class="fw-semibold text-body text-decoration-none text-nowrap" href="{% url 'fleet:bike_edit' bike.pk %}">{{ bike.code }}</a>
+                  <div class="small text-muted">{{ bike.get_bike_type_display }}</div>
+                </div>
+              </div>
+            </td>
+            <td>{% if bike.station %}{{ bike.station.name }}{% else %}<span class="text-muted">Not docked</span>{% endif %}</td>
+            <td class="d-none d-md-table-cell" style="min-width: 7rem">
+              {% if bike.battery_level is not None %}
+                <div class="d-flex align-items-center gap-2">
+                  <div class="sb-meter flex-grow-1 {% if bike.battery_level < low_battery_threshold %}sb-meter-danger{% elif bike.battery_level < 50 %}sb-meter-warn{% endif %}"
+                       role="progressbar" aria-label="Battery of {{ bike.code }}" aria-valuenow="{{ bike.battery_level }}" aria-valuemin="0" aria-valuemax="100">
+                    <span style="width: {{ bike.battery_level }}%"></span>
+                  </div>
+                  <span class="small text-muted">{{ bike.battery_level }}%</span>
+                </div>
+              {% else %}<span class="text-muted">—</span>{% endif %}
+            </td>
+            <td class="text-end text-nowrap d-none d-lg-table-cell">{{ bike.hourly_rate|money }}</td>
+            <td>
+              <form method="post" action="{% url 'fleet:bike_status' bike.pk %}" class="d-flex gap-1 align-items-center">
+                {% csrf_token %}
+                <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                <label class="visually-hidden" for="status-{{ bike.pk }}">Status of {{ bike.code }}</label>
+                <select id="status-{{ bike.pk }}" name="status" class="form-select form-select-sm" onchange="this.form.requestSubmit()">
+                  {% if bike.status not in quick_statuses %}<option value="{{ bike.status }}" selected disabled>{{ bike.get_status_display }}</option>{% endif %}
+                  {% for status in quick_statuses %}
+                    <option value="{{ status.value }}" {% if bike.status == status.value %}selected{% endif %}>{{ status.label }}</option>
+                  {% endfor %}
+                </select>
+                <noscript><button type="submit" class="btn btn-soft btn-sm">Save</button></noscript>
+              </form>
+            </td>
+            <td class="text-end d-none d-sm-table-cell"><a class="btn btn-soft btn-sm" href="{% url 'fleet:bike_edit' bike.pk %}">Edit</a></td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+    <div class="sb-empty">
+      <span class="sb-icon-tile" aria-hidden="true"><i class="bi bi-bicycle"></i></span>
+      <h2 class="h5">{% if is_filtered %}No bike matches these filters{% else %}No bikes yet{% endif %}</h2>
+      <p class="text-muted">{% if is_filtered %}Try another status or station.{% else %}Add your first bike, or run <code>python manage.py seed_fleet</code>.{% endif %}</p>
+      {% if is_filtered %}<a class="btn btn-soft" href="{% url 'fleet:bike_list' %}">Clear filters</a>{% else %}<a class="btn btn-primary" href="{% url 'fleet:bike_create' %}">New bike</a>{% endif %}
+    </div>
+  {% endif %}
+</section>
+
+{% if is_paginated %}
+  <nav class="d-flex justify-content-between align-items-center mt-3" aria-label="Pages">
+    <span class="small text-muted">Page {{ page_obj.number }} of {{ paginator.num_pages }}</span>
+    <div class="d-flex gap-2">
+      {% if page_obj.has_previous %}<a class="btn btn-soft btn-sm" href="?{% if querystring %}{{ querystring }}&{% endif %}page={{ page_obj.previous_page_number }}"><i class="bi bi-chevron-left" aria-hidden="true"></i> Previous</a>{% endif %}
+      {% if page_obj.has_next %}<a class="btn btn-soft btn-sm" href="?{% if querystring %}{{ querystring }}&{% endif %}page={{ page_obj.next_page_number }}">Next <i class="bi bi-chevron-right" aria-hidden="true"></i></a>{% endif %}
+    </div>
+  </nav>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,77 @@
+{% extends "intelligence/base.html" %}
+{% load smartbike %}
+
+{% block title %}Dashboard · SmartBike AI{% endblock %}
+{% block heading %}Dashboard{% endblock %}
+{% block subtitle %}Fleet and rental activity of the platform.{% endblock %}
+
+{% block insight_content %}
+<div class="d-flex flex-wrap align-items-center gap-3 mb-4">
+  <span class="small text-muted fw-semibold" id="period-label">Period</span>
+  <div class="btn-group" role="group" aria-labelledby="period-label">
+    {% for r in ranges %}
+      <a class="btn btn-sm {% if r == days %}btn-primary{% else %}btn-soft{% endif %}" href="?range={{ r }}"
+         {% if r == days %}aria-current="true"{% endif %}>Last {{ r }} days</a>
+    {% endfor %}
+  </div>
+  <span class="small text-muted ms-md-auto">Rentals and revenue cover the period; fleet figures are live.</span>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-6 col-lg-4 col-xl-2"><div class="sb-card sb-kpi"><div class="sb-stat-value">{{ rentals.started }}</div><div class="sb-stat-label">Rentals started</div><div class="small text-muted mt-1">{{ rentals.completed }} finished</div></div></div>
+  <div class="col-6 col-lg-4 col-xl-2"><div class="sb-card sb-kpi"><div class="sb-stat-value">{{ rentals.revenue|money }}</div><div class="sb-stat-label">Revenue (paid)</div><div class="small text-muted mt-1">{{ rentals.payments.PENDING }} pending · {{ rentals.payments.FAILED }} failed</div></div></div>
+  <div class="col-6 col-lg-4 col-xl-2"><div class="sb-card sb-kpi"><div class="sb-stat-value">{{ rentals.active_now }}</div><div class="sb-stat-label">Rides in progress</div><div class="small text-muted mt-1">{{ fleet.utilisation }}% of bikes in service</div></div></div>
+  <div class="col-6 col-lg-4 col-xl-2"><div class="sb-card sb-kpi"><div class="sb-stat-value">{% if rentals.avg_duration %}{{ rentals.avg_duration|duration }}{% else %}–{% endif %}</div><div class="sb-stat-label">Average ride</div><div class="small text-muted mt-1">{% if rentals.avg_price %}{{ rentals.avg_price|money }} per ride{% else %}No finished ride{% endif %}</div></div></div>
+  <div class="col-6 col-lg-4 col-xl-2"><div class="sb-card sb-kpi"><div class="sb-stat-value">{{ fleet.available }}<span class="fs-6 text-muted fw-semibold"> / {{ fleet.total }}</span></div><div class="sb-stat-label">Bikes available</div><div class="small text-muted mt-1">{{ fleet.low_battery }} e-bike{{ fleet.low_battery|pluralize }} low battery</div></div></div>
+  <div class="col-6 col-lg-4 col-xl-2"><div class="sb-card sb-kpi"><div class="sb-stat-value">{{ fleet.open_maintenance }}</div><div class="sb-stat-label">Open maintenance issues</div><div class="small text-muted mt-1">{{ rentals.awaiting_payment }} booking{{ rentals.awaiting_payment|pluralize }} awaiting payment</div></div></div>
+</div>
+
+<section class="sb-card sb-card-body mb-4" aria-labelledby="daily-title">
+  <h2 id="daily-title" class="sb-card-title">Rentals started per day</h2>
+  <p class="small text-muted mb-3">Last {{ days }} days. The tallest day shows its value; hover or focus any day for its count.</p>
+  {% include "intelligence/_column_chart.html" with chart=daily_chart chart_id="daily" title="Rentals started per day" summary=daily_summary %}
+</section>
+
+<div class="row g-4 mb-4">
+  <div class="col-lg-4">
+    <section class="sb-card sb-card-body h-100" aria-labelledby="status-title">
+      <h2 id="status-title" class="sb-card-title mb-3">Fleet by status</h2>
+      {% include "intelligence/_ranked_bars.html" with bars=status_bars unit="bikes" %}
+      <hr class="my-3">
+      <h3 class="small text-muted fw-semibold mb-2">In service, by type</h3>
+      {% include "intelligence/_ranked_bars.html" with bars=type_bars unit="bikes" %}
+    </section>
+  </div>
+  <div class="col-lg-4">
+    <section class="sb-card sb-card-body h-100" aria-labelledby="stations-title">
+      <h2 id="stations-title" class="sb-card-title mb-1">Busiest stations</h2>
+      <p class="small text-muted mb-3">Rides started there, last {{ days }} days.</p>
+      {% include "intelligence/_ranked_bars.html" with bars=station_bars unit="rides" empty="No rental in this period." %}
+    </section>
+  </div>
+  <div class="col-lg-4">
+    <section class="sb-card sb-card-body h-100" aria-labelledby="network-title">
+      <h2 id="network-title" class="sb-card-title mb-3">Network</h2>
+      <dl class="sb-summary mb-3">
+        <dt>Open stations</dt><dd>{{ fleet.stations }} <span class="text-muted fw-normal">of {{ fleet.stations_total }}</span></dd>
+        <dt>Docks used</dt><dd>{{ fleet.docked }} <span class="text-muted fw-normal">of {{ fleet.capacity }}</span></dd>
+      </dl>
+      <div class="viz-rank mb-4"><div><span class="track" role="img" aria-label="{{ fleet.dock_usage }}% of docks used"><span class="fill" style="width: {{ fleet.dock_usage }}%"></span></span></div></div>
+      <dl class="sb-summary mb-0">
+        <dt>Confirmed, upcoming</dt><dd>{{ rentals.confirmed_upcoming }}</dd>
+        <dt>Awaiting payment</dt><dd>{{ rentals.awaiting_payment }}</dd>
+        <dt>Customers</dt><dd>{{ rentals.customers }} <span class="text-muted fw-normal">(+{{ rentals.new_customers }})</span></dd>
+      </dl>
+    </section>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-md-6"><a class="sb-card sb-card-body sb-card-link d-flex align-items-center gap-3" href="{% url 'intelligence:predictions' %}">
+    <span class="sb-icon-tile" aria-hidden="true"><i class="bi bi-graph-up-arrow"></i></span>
+    <span><strong class="d-block">Forecast demand</strong><span class="small text-muted">Predict the rentals of a day, hour by hour.</span></span></a></div>
+  <div class="col-md-6"><a class="sb-card sb-card-body sb-card-link d-flex align-items-center gap-3" href="{% url 'intelligence:analysis' %}">
+    <span class="sb-icon-tile" aria-hidden="true"><i class="bi bi-bar-chart-line"></i></span>
+    <span><strong class="d-block">Evaluate the model</strong><span class="small text-muted">Demand trends, predicted vs actual demand.</span></span></a></div>
+</div>
+{% endblock %}

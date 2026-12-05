@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% load smartbike %}
+
+{% block title %}Ride receipt · SmartBike AI{% endblock %}
+
+{% block content %}
+<div class="container pb-4">
+  <div class="mx-auto" style="max-width: 44rem;">
+    <header class="sb-page-header">
+      <nav aria-label="breadcrumb">
+        <ol class="breadcrumb sb-breadcrumb mb-2">
+          <li class="breadcrumb-item"><a href="{% url 'rentals:rental_list' %}">My rentals</a></li>
+          <li class="breadcrumb-item active" aria-current="page">Receipt</li>
+        </ol>
+      </nav>
+      <div class="d-flex flex-wrap align-items-center gap-2">
+        <h1 class="h2 mb-0">Ride on {{ rental.started_at|date:"j F Y" }}</h1>
+        <span class="sb-status sb-status-{{ rental.status }}">{{ rental.get_status_display }}</span>
+      </div>
+    </header>
+
+    <div class="sb-card">
+      <div class="sb-card-body">
+        <dl class="sb-summary">
+          <dt>Bike</dt><dd>{{ rental.bike.code }} · {{ rental.bike.get_bike_type_display }}</dd>
+          <dt>From</dt><dd>{{ rental.start_station.name }}</dd>
+          <dt>To</dt><dd>{% if rental.end_station %}{{ rental.end_station.name }}{% else %}—{% endif %}</dd>
+          <dt>Started</dt><dd>{{ rental.started_at|date:"D j M, H:i" }}</dd>
+          <dt>Ended</dt><dd>{% if rental.ended_at %}{{ rental.ended_at|date:"D j M, H:i" }}{% else %}—{% endif %}</dd>
+          {% if rental.ended_at %}<dt>Duration</dt><dd>{{ rental.duration|duration }}</dd>{% endif %}
+          {% if booked_price is not None %}<dt>Booked price</dt><dd>{{ booked_price|money }}</dd>{% endif %}
+          {% if rental.total_price is not None %}
+            {% if extra_price %}<dt>Extra time</dt><dd>{{ extra_price|money }}</dd>{% endif %}
+            <dt class="total">Total</dt><dd class="total">{{ rental.total_price|money }}</dd>
+          {% endif %}
+        </dl>
+      </div>
+
+      {% if payments %}
+        <div class="sb-card-body border-top">
+          <h2 class="sb-card-title mb-3">Payments</h2>
+          <ul class="list-unstyled mb-0 d-grid gap-2">
+            {% for payment in payments %}
+              <li class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <span>{% if payment.reservation_id %}Booking{% else %}Extra time{% endif %}
+                  <code class="ms-1 small">{{ payment.transaction_reference|default:"—" }}</code></span>
+                <span><strong>{{ payment.amount|money }}</strong>
+                  <span class="badge ms-1 {% if payment.status == 'PAID' %}text-bg-success{% elif payment.status == 'FAILED' %}text-bg-danger{% elif payment.status == 'REFUNDED' %}text-bg-secondary{% else %}text-bg-warning{% endif %}">{{ payment.get_status_display }}</span></span>
+              </li>
+            {% endfor %}
+          </ul>
+        </div>
+      {% endif %}
+
+      <div class="sb-card-body border-top d-flex flex-column-reverse flex-sm-row justify-content-end gap-2">
+        <a class="btn btn-soft" href="{% url 'rentals:rental_list' %}">Back to my rentals</a>
+        {% if rental.status == "ACTIVE" %}<a class="btn btn-primary" href="{% url 'rentals:rental_return' rental.pk %}">Return the bike</a>
+        {% else %}<a class="btn btn-primary" href="{% url 'rentals:search' %}">Book another ride</a>{% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

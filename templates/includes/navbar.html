@@ -1,6 +1,6 @@
 {% with url_name=request.resolver_match.url_name %}
 <header class="sb-navbar sticky-top">
-  <nav class="navbar navbar-expand-lg" aria-label="Main navigation">
+  <nav class="navbar navbar-expand-{% if user.is_staff %}xl{% else %}lg{% endif %}" aria-label="Main navigation">
     <div class="container">
       <a class="navbar-brand sb-brand" href="{% url 'home' %}">
         <span class="sb-brand-mark" aria-hidden="true"><i class="bi bi-bicycle"></i></span>
@@ -27,10 +27,17 @@
                 <div class="small text-muted text-truncate" style="max-width: 14rem;">{{ user.email }}</div>
               </li>
               <li><hr class="dropdown-divider"></li>
+              <li><a class="dropdown-item" href="{% url 'rentals:reservation_list' %}"><i class="bi bi-calendar-check" aria-hidden="true"></i> My reservations</a></li>
+              <li><a class="dropdown-item" href="{% url 'rentals:rental_list' %}"><i class="bi bi-bicycle" aria-hidden="true"></i> My rentals</a></li>
               <li><a class="dropdown-item" href="{% url 'accounts:profile' %}"><i class="bi bi-person" aria-hidden="true"></i> My profile</a></li>
               <li><a class="dropdown-item" href="{% url 'accounts:password_change' %}"><i class="bi bi-shield-lock" aria-hidden="true"></i> Password</a></li>
               {% if user.is_staff %}
-                <li><a class="dropdown-item" href="{% url 'admin:index' %}"><i class="bi bi-speedometer2" aria-hidden="true"></i> Administration</a></li>
+                <li><hr class="dropdown-divider"></li>
+                <li><a class="dropdown-item" href="{% url 'intelligence:dashboard' %}"><i class="bi bi-speedometer2" aria-hidden="true"></i> Dashboard</a></li>
+                <li><a class="dropdown-item" href="{% url 'intelligence:predictions' %}"><i class="bi bi-graph-up-arrow" aria-hidden="true"></i> Demand predictions</a></li>
+                <li><a class="dropdown-item" href="{% url 'fleet:manage' %}"><i class="bi bi-grid-1x2" aria-hidden="true"></i> Fleet management</a></li>
+                <li><a class="dropdown-item" href="{% url 'rentals:manage_payments' %}"><i class="bi bi-credit-card" aria-hidden="true"></i> Payments</a></li>
+                <li><a class="dropdown-item" href="{% url 'admin:index' %}"><i class="bi bi-speedometer2" aria-hidden="true"></i> Django Admin</a></li>
               {% endif %}
               <li><hr class="dropdown-divider"></li>
               <li>
@@ -59,13 +66,36 @@
             <a class="nav-link {% if url_name == 'home' %}active{% endif %}" href="{% url 'home' %}"
                {% if url_name == 'home' %}aria-current="page"{% endif %}>Home</a>
           </li>
+          <li class="nav-item">
+            <a class="nav-link {% if url_name == 'station_list' or url_name == 'station_detail' %}active{% endif %}"
+               href="{% url 'fleet:station_list' %}" {% if url_name == 'station_list' %}aria-current="page"{% endif %}>Stations</a>
+          </li>
+          <li class="nav-item">
+            <a class="nav-link {% if url_name == 'search' or url_name == 'reserve' %}active{% endif %}"
+               href="{% url 'rentals:search' %}" {% if url_name == 'search' %}aria-current="page"{% endif %}>Find a bike</a>
+          </li>
           {% if user.is_authenticated %}
             <li class="nav-item">
-              <a class="nav-link {% if url_name == 'profile' or url_name == 'profile_edit' or url_name == 'password_change' %}active{% endif %}"
-                 href="{% url 'accounts:profile' %}">My account</a>
+              <a class="nav-link {% if url_name == 'reservation_list' or url_name == 'reservation_cancel' %}active{% endif %}"
+                 href="{% url 'rentals:reservation_list' %}" {% if url_name == 'reservation_list' %}aria-current="page"{% endif %}>My reservations</a>
+            </li>
+            <li class="nav-item">
+              <a class="nav-link {% if url_name == 'rental_list' or url_name == 'rental_detail' or url_name == 'rental_return' %}active{% endif %}"
+                 href="{% url 'rentals:rental_list' %}" {% if url_name == 'rental_list' %}aria-current="page"{% endif %}>My rentals</a>
             </li>
             {% if user.is_staff %}
-              <li class="nav-item"><a class="nav-link" href="{% url 'admin:index' %}">Administration</a></li>
+              <li class="nav-item dropdown">
+                <a class="nav-link dropdown-toggle {% if request.resolver_match.app_name == 'intelligence' or url_name == 'manage_payments' or request.resolver_match.app_name == 'fleet' and '/manage/' in request.path %}active{% endif %}"
+                   href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">Admin</a>
+                <ul class="dropdown-menu">
+                  <li><a class="dropdown-item" href="{% url 'intelligence:dashboard' %}"><i class="bi bi-speedometer2" aria-hidden="true"></i> Dashboard</a></li>
+                  <li><a class="dropdown-item" href="{% url 'intelligence:predictions' %}"><i class="bi bi-graph-up-arrow" aria-hidden="true"></i> Demand predictions</a></li>
+                  <li><a class="dropdown-item" href="{% url 'intelligence:analysis' %}"><i class="bi bi-bar-chart-line" aria-hidden="true"></i> Model analysis</a></li>
+                  <li><hr class="dropdown-divider"></li>
+                  <li><a class="dropdown-item" href="{% url 'fleet:manage' %}"><i class="bi bi-grid-1x2" aria-hidden="true"></i> Fleet</a></li>
+                  <li><a class="dropdown-item" href="{% url 'rentals:manage_payments' %}"><i class="bi bi-credit-card" aria-hidden="true"></i> Payments</a></li>
+                </ul>
+              </li>
             {% endif %}
           {% else %}
             <li class="nav-item d-sm-none"><a class="nav-link" href="{% url 'accounts:login' %}">Log in</a></li>

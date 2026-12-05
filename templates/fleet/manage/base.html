@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% comment %}Layout of the fleet management pages (administrators): title, actions and sub-navigation.{% endcomment %}
+
+{% block content %}
+{% with url_name=request.resolver_match.url_name %}
+<div class="container pb-4">
+  <header class="sb-page-header">
+    {% block breadcrumb %}{% endblock %}
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-end gap-3">
+      <div>
+        <h1 class="h2 mb-1">{% block heading %}Fleet{% endblock %}</h1>
+        <p class="text-muted mb-0">{% block subtitle %}Stations and bikes of the SmartBike network.{% endblock %}</p>
+      </div>
+      <div class="d-flex flex-wrap gap-2">{% block actions %}{% endblock %}</div>
+    </div>
+  </header>
+
+  <nav class="sb-subnav mb-4" aria-label="Fleet management">
+    <a href="{% url 'fleet:manage' %}" class="{% if url_name == 'manage' or 'station_' in url_name %}active{% endif %}"
+       {% if url_name == 'manage' %}aria-current="page"{% endif %}><i class="bi bi-grid-1x2 me-1" aria-hidden="true"></i> Overview & stations</a>
+    <a href="{% url 'fleet:bike_list' %}" class="{% if 'bike_' in url_name %}active{% endif %}"
+       {% if url_name == 'bike_list' %}aria-current="page"{% endif %}><i class="bi bi-bicycle me-1" aria-hidden="true"></i> Bikes</a>
+    <a href="{% url 'fleet:station_list' %}"><i class="bi bi-map me-1" aria-hidden="true"></i> Customer view</a>
+    <a href="{% url 'admin:index' %}"><i class="bi bi-gear me-1" aria-hidden="true"></i> Django Admin</a>
+  </nav>
+
+  {% block manage_content %}{% endblock %}
+</div>
+{% endwith %}
+{% endblock %}

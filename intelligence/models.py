@@ -52,7 +52,7 @@ class DemandPrediction(models.Model):
         return f"{self.target_datetime:%Y-%m-%d %H:00}: {self.predicted_count:.0f} rentals"
 
     def as_model_input(self) -> dict:
-        """Record in the format expected by ``intelligence.ml.predict.predict_demand``."""
+        """Record in the format expected by ``intelligence.ml.predict.predict_hourly_rentals``."""
         # The model learnt local clock hours (rush hour = 08:00 local), so convert from UTC first.
         return {
             "datetime": timezone.localtime(self.target_datetime).replace(tzinfo=None),

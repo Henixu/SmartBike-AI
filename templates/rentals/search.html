@@ -1,0 +1,117 @@
+{% extends "base.html" %}
+{% load smartbike %}
+
+{% block title %}Find a bike · SmartBike AI{% endblock %}
+
+{% block content %}
+<div class="container pb-4">
+  <header class="sb-page-header">
+    <h1 class="h2 mb-1">Find a bike</h1>
+    <p class="text-muted mb-0">Choose where and when you want to ride. We'll show the bikes free for your whole trip.</p>
+  </header>
+
+  <form method="get" class="sb-card sb-card-body sb-search mb-4" role="search" aria-label="Search bikes" novalidate>
+    {% include "includes/form_errors.html" %}
+    <div class="row g-3 align-items-start">
+      <div class="col-12 col-lg-3">{% include "includes/field.html" with field=form.station %}</div>
+      <div class="col-6 col-md-3 col-lg-2">{% include "includes/field.html" with field=form.date %}</div>
+      <div class="col-6 col-md-3 col-lg-2">{% include "includes/field.html" with field=form.time %}</div>
+      <div class="col-6 col-md-3 col-lg-2">{% include "includes/field.html" with field=form.duration %}</div>
+      <div class="col-6 col-md-3 col-lg-2">{% include "includes/field.html" with field=form.bike_type %}</div>
+      <div class="col-12 col-lg-1 d-grid" style="padding-top: 1.75rem">
+        <button type="submit" class="btn btn-primary" aria-label="Search"><i class="bi bi-search" aria-hidden="true"></i><span class="d-lg-none ms-2">Search</span></button>
+      </div>
+    </div>
+  </form>
+
+  {% if results is not None %}
+    <section aria-labelledby="results-title">
+      <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-end gap-2 mb-3">
+        <div>
+          <h2 id="results-title" class="h5 mb-1">
+            {{ results|length }} bike{{ results|length|pluralize }} available
+            {% if station_count > 1 %}<span class="text-muted fw-normal">at {{ station_count }} stations</span>{% endif %}
+          </h2>
+          <p class="small text-muted mb-0">
+            <i class="bi bi-calendar-event me-1" aria-hidden="true"></i>{{ start|date:"l j F" }},
+            {{ start|time:"H:i" }} → {{ end|time:"H:i" }}{% if start|date:"Ymd" != end|date:"Ymd" %} (next day){% endif %} · {{ duration|duration }}
+          </p>
+        </div>
+      </div>
+
+      {% if results %}
+        {% for group in groups %}
+          <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-4 mb-2">
+            <h3 class="h6 mb-0"><i class="bi bi-geo-alt text-brand me-1" aria-hidden="true"></i>
+              <a class="text-body text-decoration-none" href="{% url 'fleet:station_detail' group.station.pk %}">{{ group.station.name }}</a>
+              <span class="text-muted fw-normal small ms-1">{{ group.total }} bike{{ group.total|pluralize }} free</span>
+            </h3>
+            {% if group.hidden %}
+              <a class="small fw-semibold" href="?{{ slot_query }}&station={{ group.station.pk }}&bike_type={{ form.cleaned_data.bike_type }}">
+                See all {{ group.total }} <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+            {% endif %}
+          </div>
+          <div class="row g-3">
+            {% for bike in group.bikes %}
+              <div class="col-sm-6 col-lg-4 col-xl-3">
+                <article class="sb-card sb-bike">
+                  <div class="d-flex align-items-center gap-3">
+                    <span class="sb-bike-icon {% if bike.bike_type == 'ELECTRIC' %}electric{% endif %}" aria-hidden="true">
+                      <i class="bi {% if bike.bike_type == 'ELECTRIC' %}bi-lightning-charge-fill{% else %}bi-bicycle{% endif %}"></i>
+                    </span>
+                    <div class="flex-grow-1">
+                      <h4 class="h6 mb-0">{{ bike.code }}</h4>
+                      <span class="small text-muted">{{ bike.get_bike_type_display }}{% if bike.battery_level is not None %} · <i class="bi bi-battery-half" aria-hidden="true"></i> {{ bike.battery_level }}%{% endif %}</span>
+                    </div>
+                  </div>
+                  <div class="d-flex justify-content-between align-items-end mt-auto">
+                    <div>
+                      <div class="sb-price">{{ bike.estimated_price|money }}</div>
+                      <div class="small text-muted">{{ bike.hourly_rate|money }} / hour</div>
+                    </div>
+                    <a class="btn btn-primary btn-sm" href="{% url 'rentals:reserve' bike.pk %}?{{ slot_query }}"
+                       aria-label="Reserve {{ bike.code }} for {{ bike.estimated_price|money }}">Reserve</a>
+                  </div>
+                </article>
+              </div>
+            {% endfor %}
+          </div>
+        {% endfor %}
+      {% else %}
+        <div class="sb-card sb-empty">
+          <span class="sb-icon-tile" aria-hidden="true"><i class="bi bi-calendar-x"></i></span>
+          <h3 class="h5">No bike free for this trip</h3>
+          <p class="text-muted mb-3">Try another start time, a shorter ride{% if form.cleaned_data.station %}, or any station{% endif %}.</p>
+          {% if form.cleaned_data.station %}
+            <a class="btn btn-soft" href="?{{ slot_query }}">Search all stations</a>
+          {% endif %}
+        </div>
+      {% endif %}
+    </section>
+  {% elif not searched %}
+    <div class="row g-4">
+      <div class="col-md-4">
+        <div class="sb-card sb-card-body h-100">
+          <span class="sb-icon-tile mb-3" aria-hidden="true"><i class="bi bi-1-circle"></i></span>
+          <h2 class="h6">Pick a time</h2>
+          <p class="small text-muted mb-0">Up to 30 days ahead, from 30 minutes to a full day.</p>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="sb-card sb-card-body h-100">
+          <span class="sb-icon-tile mb-3" aria-hidden="true"><i class="bi bi-2-circle"></i></span>
+          <h2 class="h6">See the price first</h2>
+          <p class="small text-muted mb-0">Each bike shows its price for your whole trip before you book.</p>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="sb-card sb-card-body h-100">
+          <span class="sb-icon-tile mb-3" aria-hidden="true"><i class="bi bi-3-circle"></i></span>
+          <h2 class="h6">Change your mind</h2>
+          <p class="small text-muted mb-0">Cancel for free up to 30 minutes before your ride.</p>
+        </div>
+      </div>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

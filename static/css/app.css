@@ -336,6 +336,161 @@ a.sb-card-link:hover { transform: translateY(-2px); box-shadow: var(--sb-shadow-
 /* ---- Error pages -------------------------------------------------------------- */
 .sb-error-code { font-size: clamp(4rem, 12vw, 7rem); font-weight: 800; letter-spacing: -0.05em; line-height: 1; }
 
+/* =============================================================================
+   Epic 4 & 5: stations, fleet management, search and reservations
+   ========================================================================== */
+
+/* ---- Map (Leaflet) ------------------------------------------------------------ */
+.sb-map { height: 26rem; border-radius: var(--sb-radius); border: 1px solid var(--sb-border); z-index: 0; }
+.sb-map-sm { height: 14rem; }
+@media (min-width: 992px) { .sb-map-sticky { position: sticky; top: 5.5rem; height: calc(100vh - 8rem); min-height: 26rem; } }
+[data-bs-theme="dark"] .sb-map .leaflet-tile { filter: invert(1) hue-rotate(180deg) brightness(.9) contrast(.9); }
+.leaflet-popup-content-wrapper, .leaflet-popup-tip { background: var(--sb-surface); color: var(--sb-ink); border-radius: var(--sb-radius-sm); }
+.leaflet-popup-content { margin: .75rem 1rem; font-family: var(--sb-font); }
+.leaflet-container a.leaflet-popup-close-button { color: var(--sb-muted); }
+
+/* ---- Availability ---------------------------------------------------------------- */
+.sb-avail { display: inline-flex; align-items: center; gap: .4rem; font-weight: 700; font-size: .8rem;
+            padding: .3rem .65rem; border-radius: 999px; white-space: nowrap; }
+.sb-avail::before { content: ""; width: .5rem; height: .5rem; border-radius: 50%; background: currentColor; }
+.sb-avail-good { background: var(--sb-brand-soft); color: var(--sb-brand-strong); }
+.sb-avail-low { background: rgba(244, 165, 28, .16); color: #a86400; }
+.sb-avail-none { background: rgba(220, 53, 69, .12); color: #c22b3a; }
+[data-bs-theme="dark"] .sb-avail-low { color: #f7bd55; }
+[data-bs-theme="dark"] .sb-avail-none { color: #ff8a95; }
+
+.sb-meter { height: .45rem; border-radius: 999px; background: var(--sb-surface-2); overflow: hidden; }
+.sb-meter > span { display: block; height: 100%; border-radius: inherit; background: var(--sb-brand); }
+.sb-meter-warn > span { background: var(--sb-accent); }
+.sb-meter-danger > span { background: #dc3545; }
+
+/* ---- Station cards ------------------------------------------------------------------ */
+.sb-station { display: block; padding: 1.1rem 1.25rem; }
+.sb-station + .sb-station { margin-top: .75rem; }
+.sb-station-title { font-weight: 700; margin: 0; font-size: 1rem; }
+.sb-type-count { display: inline-flex; align-items: center; gap: .35rem; font-size: .85rem; color: var(--sb-muted); }
+.sb-type-count strong { color: var(--sb-ink); }
+
+/* ---- Bike / reservation status badges ---------------------------------------------------- */
+.sb-status { display: inline-flex; align-items: center; gap: .35rem; padding: .25rem .6rem; border-radius: 999px;
+             font-size: .75rem; font-weight: 700; white-space: nowrap; }
+.sb-status-AVAILABLE, .sb-status-ACTIVE, .sb-status-COMPLETED { background: var(--sb-brand-soft); color: var(--sb-brand-strong); }
+.sb-status-RESERVED, .sb-status-CONVERTED { background: rgba(13, 110, 253, .12); color: #0b5ed7; }
+.sb-status-IN_USE { background: rgba(111, 66, 193, .12); color: #6f42c1; }
+.sb-status-MAINTENANCE, .sb-status-EXPIRED, .sb-status-PENDING { background: rgba(244, 165, 28, .16); color: #a86400; }
+.sb-status-RETIRED, .sb-status-CANCELLED, .sb-status-FINISHED { background: var(--sb-surface-2); color: var(--sb-muted); }
+[data-bs-theme="dark"] .sb-status-RESERVED, [data-bs-theme="dark"] .sb-status-CONVERTED { color: #7fb0ff; }
+[data-bs-theme="dark"] .sb-status-IN_USE { color: #b69cf0; }
+[data-bs-theme="dark"] .sb-status-MAINTENANCE, [data-bs-theme="dark"] .sb-status-EXPIRED, [data-bs-theme="dark"] .sb-status-PENDING { color: #f7bd55; }
+
+/* ---- Tables ------------------------------------------------------------------------------ */
+/* Keeps absolutely positioned children (e.g. visually-hidden labels) inside the scroll area on phones. */
+.table-responsive { position: relative; }
+.sb-table { --bs-table-bg: transparent; --bs-table-color: var(--sb-ink); margin: 0; }
+.sb-table > :not(caption) > * > * { padding: .85rem 1rem; border-bottom-color: var(--sb-border); vertical-align: middle; }
+.sb-table thead th { font-size: .75rem; text-transform: uppercase; letter-spacing: .05em; color: var(--sb-muted);
+                     font-weight: 700; background: var(--sb-surface-2); white-space: nowrap; }
+.sb-table tbody tr:last-child > * { border-bottom: 0; }
+.sb-table tbody tr:hover > * { background: color-mix(in srgb, var(--sb-brand-soft) 45%, transparent); }
+.sb-table .form-select-sm { min-width: 9.5rem; padding-top: .3rem; padding-bottom: .3rem; }
+@media (max-width: 575.98px) {
+  .sb-table > :not(caption) > * > * { padding: .7rem .6rem; }
+  .sb-table .form-select-sm { min-width: 7.5rem; font-size: .8rem; padding-right: 1.9rem; }
+}
+
+/* ---- Management sub-navigation ------------------------------------------------------------ */
+.sb-subnav { display: flex; gap: .25rem; overflow-x: auto; padding: .3rem; border-radius: var(--sb-radius-sm);
+             background: var(--sb-surface); border: 1px solid var(--sb-border); width: fit-content; max-width: 100%; }
+.sb-subnav a { padding: .45rem .9rem; border-radius: .5rem; font-weight: 600; font-size: .9rem; color: var(--sb-muted);
+               text-decoration: none; white-space: nowrap; }
+.sb-subnav a:hover { color: var(--sb-ink); background: var(--sb-surface-2); }
+.sb-subnav a.active { color: var(--sb-brand-ink); background: var(--sb-brand); }
+
+.sb-kpi { padding: 1.25rem; height: 100%; }
+.sb-kpi .sb-stat-value { font-size: 1.6rem; }
+
+/* ---- Search -------------------------------------------------------------------------------- */
+.sb-search .form-label { font-size: .8rem; }
+.sb-bike { padding: 1.1rem; height: 100%; display: flex; flex-direction: column; gap: .75rem; }
+.sb-bike-icon { display: inline-grid; place-items: center; width: 2.6rem; height: 2.6rem; border-radius: .75rem;
+                background: var(--sb-surface-2); color: var(--sb-ink); font-size: 1.25rem; flex-shrink: 0; }
+.sb-bike-icon.electric { background: rgba(244, 165, 28, .16); color: #a86400; }
+[data-bs-theme="dark"] .sb-bike-icon.electric { color: #f7bd55; }
+.sb-price { font-size: 1.35rem; font-weight: 800; letter-spacing: -0.02em; }
+
+/* ---- Reservations ---------------------------------------------------------------------------- */
+.sb-tabs { --bs-nav-tabs-border-color: var(--sb-border); gap: .5rem; }
+.sb-tabs .nav-link { border: 0; border-bottom: 2px solid transparent; color: var(--sb-muted); font-weight: 600;
+                     padding: .6rem .2rem; margin-right: 1rem; background: transparent; }
+.sb-tabs .nav-link.active { color: var(--sb-ink); border-bottom-color: var(--sb-brand); background: transparent; }
+.sb-tabs .badge { background: var(--sb-surface-2); color: var(--sb-muted); }
+
+.sb-booking { display: flex; gap: 1.25rem; padding: 1.25rem; align-items: center; }
+.sb-booking.is-new { border-color: var(--sb-brand); box-shadow: 0 0 0 .25rem var(--sb-ring), var(--sb-shadow); }
+.sb-date { flex-shrink: 0; width: 4.25rem; text-align: center; border-radius: .8rem; overflow: hidden; border: 1px solid var(--sb-border); }
+.sb-date .month { display: block; background: var(--sb-brand); color: var(--sb-brand-ink); font-size: .7rem;
+                  font-weight: 700; text-transform: uppercase; letter-spacing: .08em; padding: .15rem 0; }
+.sb-date .day { display: block; font-size: 1.5rem; font-weight: 800; line-height: 1.2; padding: .25rem 0 0; }
+.sb-date .weekday { display: block; font-size: .7rem; color: var(--sb-muted); padding-bottom: .3rem; }
+@media (max-width: 575.98px) { .sb-booking { flex-wrap: wrap; } }
+
+.sb-summary { display: grid; grid-template-columns: 1fr auto; row-gap: .7rem; column-gap: 0; margin: 0; }
+.sb-summary dt { color: var(--sb-muted); font-weight: 500; }
+.sb-summary dd { font-weight: 600; text-align: right; margin: 0; padding-left: 1rem; }
+.sb-summary .total { border-top: 1px solid var(--sb-border); padding-top: .8rem; color: var(--sb-ink); font-size: 1.15rem; font-weight: 800; }
+
+/* ---- Empty states -------------------------------------------------------------------------------- */
+.sb-empty { text-align: center; padding: 3rem 1.5rem; }
+.min-w-0 { min-width: 0; }
+.sb-empty .sb-icon-tile { width: 3.5rem; height: 3.5rem; font-size: 1.5rem; margin-bottom: 1rem; }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }
 }
+
+/* ---- Charts (inline SVG from intelligence/charts.py) -------------------------------------------
+   Series colours were validated for colour-blind safety (light and dark). Marks wear the series colour;
+   text always wears the text tokens. Grid and axes are hairlines, one step off the surface. */
+.viz {
+  --viz-1: #257de0; --viz-2: #f47230; --viz-grid: #e7e7e7; --viz-axis: #c2c2c2;
+  position: relative; margin: 0;
+}
+[data-bs-theme="dark"] .viz { --viz-1: #338ced; --viz-2: #e76624; --viz-grid: #303030; --viz-axis: #474747; }
+.viz-scroll { overflow-x: auto; }
+.viz-svg { display: block; width: 100%; height: auto; font-family: var(--sb-font); }
+.viz-grid { stroke: var(--viz-grid); stroke-width: 1; }
+.viz-axis, .viz-crosshair { stroke: var(--viz-axis); stroke-width: 1; }
+.viz-tick { fill: var(--sb-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.viz-line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.viz-line.viz-s1 { stroke: var(--viz-1); }
+.viz-line.viz-s2 { stroke: var(--viz-2); }
+.viz-bar { fill: var(--sb-brand); transition: opacity .12s ease; }
+.viz-col:hover .viz-bar, .viz-col:focus-within .viz-bar { opacity: .75; }
+.viz-bar-label { fill: var(--sb-ink); font-size: 12px; font-weight: 700; text-anchor: middle; font-variant-numeric: tabular-nums; }
+.viz-hit { fill: transparent; outline: none; cursor: crosshair; }
+.viz-hit:focus-visible { stroke: var(--sb-brand); stroke-width: 2; }
+.viz-legend { display: flex; flex-wrap: wrap; gap: .4rem 1.25rem; list-style: none; padding: 0; margin: 0 0 .75rem; font-size: .85rem; color: var(--sb-muted); }
+.viz-key { display: inline-block; width: 1.1rem; height: 2px; vertical-align: middle; margin-right: .45rem; border-radius: 2px; }
+.viz-key.viz-s1 { background: var(--viz-1); }
+.viz-key.viz-s2 { background: var(--viz-2); }
+.viz-tip { position: absolute; z-index: 5; transform: translate(-50%, calc(-100% - .5rem)); pointer-events: none; white-space: nowrap;
+  background: var(--sb-surface); color: var(--sb-ink); border: 1px solid var(--sb-border); border-radius: var(--sb-radius-sm);
+  box-shadow: var(--sb-shadow); padding: .5rem .75rem; font-size: .85rem; }
+.viz-tip-label { color: var(--sb-muted); font-size: .78rem; margin-bottom: .2rem; }
+.viz-tip-row { display: flex; align-items: center; gap: .35rem; }
+.viz-tip-row strong { font-size: .95rem; }
+.viz-tip-name { color: var(--sb-muted); }
+.viz-table summary { cursor: pointer; color: var(--sb-muted); font-size: .85rem; margin-top: .75rem; width: fit-content; }
+.viz-table summary:hover { color: var(--sb-ink); }
+.viz-table table { font-variant-numeric: tabular-nums; }
+
+/* Ranked bars (a name, a figure and a track per row) */
+.viz-rank { list-style: none; padding: 0; margin: 0; display: grid; gap: .9rem; }
+.viz-rank > li, .viz-rank > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .3rem .75rem; align-items: baseline; }
+.viz-rank .name { min-width: 0; overflow-wrap: anywhere; }
+.viz-rank .value { font-weight: 700; font-variant-numeric: tabular-nums; }
+.viz-rank .track { grid-column: 1 / -1; display: block; height: 8px; border-radius: 999px; background: var(--sb-brand-soft); overflow: hidden; }
+.viz-rank .fill { display: block; height: 100%; border-radius: 999px; background: var(--sb-brand); }
+
+/* Navigation links stay on one line (administrators get a longer menu: it collapses at the xl breakpoint). */
+.sb-navbar .nav-link { white-space: nowrap; }

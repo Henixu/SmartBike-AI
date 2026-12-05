@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% load smartbike %}
+
+{% block title %}Return the bike · SmartBike AI{% endblock %}
+
+{% block content %}
+<div class="container pb-4">
+  <div class="mx-auto" style="max-width: 44rem;">
+    <header class="sb-page-header">
+      <nav aria-label="breadcrumb">
+        <ol class="breadcrumb sb-breadcrumb mb-2">
+          <li class="breadcrumb-item"><a href="{% url 'rentals:rental_list' %}">My rentals</a></li>
+          <li class="breadcrumb-item active" aria-current="page">Return</li>
+        </ol>
+      </nav>
+      <h1 class="h2 mb-1">Return the bike</h1>
+      <p class="text-muted mb-0">Dock the bike at a station with a free dock, then finish your ride here.</p>
+    </header>
+
+    <form method="post" class="sb-card" data-sb-submit-once>
+      {% csrf_token %}
+      <div class="sb-card-body">
+        <dl class="sb-summary">
+          <dt>Bike</dt><dd>{{ rental.bike.code }} · {{ rental.bike.get_bike_type_display }}</dd>
+          <dt>Picked up at</dt><dd>{{ rental.start_station.name }}</dd>
+          <dt>Since</dt><dd>{{ rental.started_at|date:"D j M, H:i" }}</dd>
+          <dt>Time ridden</dt><dd><span data-sb-since="{{ rental.started_at|date:'c' }}">{{ elapsed|duration }}</span></dd>
+          {% if prepaid %}<dt>Paid when booking</dt><dd>{{ prepaid|money }}</dd>{% endif %}
+          {% if extra_so_far %}<dt>Extra time</dt><dd>{{ extra_so_far|money }}</dd>{% endif %}
+          <dt class="total">Ride price</dt><dd class="total">{{ cost_so_far|money }}</dd>
+        </dl>
+      </div>
+
+      <div class="sb-card-body border-top">
+        {% if form.non_field_errors %}<div class="alert alert-danger" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+        <label class="form-label" for="{{ form.station.id_for_label }}">{{ form.station.label }}</label>
+        {{ form.station }}
+        {% if form.station.errors %}<div class="invalid-feedback d-block">{{ form.station.errors|join:", " }}</div>{% endif %}
+        {% if not form.station.field.queryset.exists %}
+          <div class="alert alert-warning mt-3 mb-0" role="alert">No open station has a free dock right now. Please try again in a few minutes.</div>
+        {% endif %}
+        <p class="form-text mb-0 mt-2">
+          {% if extra_so_far %}Your booking is prepaid; the extra time is charged to your sandbox card now.
+          {% else %}Your booking is already paid, nothing more to pay.{% endif %}
+        </p>
+      </div>
+
+      <div class="sb-card-body border-top bg-brand-soft d-flex flex-column-reverse flex-sm-row justify-content-end gap-2" style="border-radius: 0 0 var(--sb-radius) var(--sb-radius)">
+        <a class="btn btn-soft" href="{% url 'rentals:rental_list' %}">Keep riding</a>
+        <button type="submit" class="btn btn-primary btn-lg">Finish ride</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

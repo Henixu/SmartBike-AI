@@ -16,13 +16,14 @@
         </p>
         <div class="d-flex flex-wrap gap-2 mb-5">
           {% if user.is_authenticated %}
-            <a class="btn btn-primary btn-lg" href="{% url 'accounts:profile' %}"><i class="bi bi-person me-1" aria-hidden="true"></i> My account</a>
+            <a class="btn btn-primary btn-lg" href="{% url 'rentals:search' %}"><i class="bi bi-search me-1" aria-hidden="true"></i> Find a bike</a>
+            <a class="btn btn-soft btn-lg" href="{% url 'rentals:reservation_list' %}"><i class="bi bi-calendar-check me-1" aria-hidden="true"></i> My reservations</a>
             {% if user.is_staff %}
-              <a class="btn btn-soft btn-lg" href="{% url 'admin:index' %}"><i class="bi bi-speedometer2 me-1" aria-hidden="true"></i> Administration</a>
+              <a class="btn btn-soft btn-lg" href="{% url 'fleet:manage' %}"><i class="bi bi-grid-1x2 me-1" aria-hidden="true"></i> Fleet</a>
             {% endif %}
           {% else %}
             <a class="btn btn-primary btn-lg" href="{% url 'accounts:signup' %}">Create a free account <i class="bi bi-arrow-right ms-1" aria-hidden="true"></i></a>
-            <a class="btn btn-soft btn-lg" href="{% url 'accounts:login' %}">Log in</a>
+            <a class="btn btn-soft btn-lg" href="{% url 'fleet:station_list' %}"><i class="bi bi-map me-1" aria-hidden="true"></i> See stations</a>
           {% endif %}
         </div>
 
@@ -61,7 +62,7 @@
             <span><i class="bi bi-square-fill text-brand me-1" aria-hidden="true"></i> Hourly average</span>
             <span><i class="bi bi-square-fill me-1" style="color: var(--sb-accent)" aria-hidden="true"></i> Commute peaks</span>
             {% if model_scores %}
-              <span class="ms-sm-auto">Forecast error (RMSLE): <strong class="text-body">{{ model_scores.rmsle|floatformat:3 }}</strong></span>
+              <span class="ms-sm-auto">Forecast error (RMSE): <strong class="text-body">{{ model_scores.rmse|floatformat:1 }}</strong> rentals/h</span>
             {% endif %}
           </figcaption>
         </figure>
@@ -79,18 +80,18 @@
     </div>
     <div class="row g-4">
       <div class="col-md-4">
-        <div class="sb-card sb-card-body h-100">
+        <a class="sb-card sb-card-link sb-card-body h-100 d-block" href="{% url 'fleet:station_list' %}">
           <span class="sb-icon-tile mb-3" aria-hidden="true"><i class="bi bi-geo-alt"></i></span>
           <h3 class="h5">Find a bike nearby</h3>
-          <p class="text-muted mb-0">See stations around you and how many bikes are free right now, classic or electric.</p>
-        </div>
+          <p class="text-muted mb-0">See stations on the map and how many bikes are free right now, classic or electric.</p>
+        </a>
       </div>
       <div class="col-md-4">
-        <div class="sb-card sb-card-body h-100">
+        <a class="sb-card sb-card-link sb-card-body h-100 d-block" href="{% url 'rentals:search' %}">
           <span class="sb-icon-tile mb-3" aria-hidden="true"><i class="bi bi-lightning-charge"></i></span>
           <h3 class="h5">Reserve, ride, return</h3>
-          <p class="text-muted mb-0">Hold a bike for 15 minutes, unlock it, and drop it at any station. You pay for the time you ride.</p>
-        </div>
+          <p class="text-muted mb-0">Book a bike for the time you need, see the price upfront, and cancel for free up to 30 minutes before.</p>
+        </a>
       </div>
       <div class="col-md-4">
         <div class="sb-card sb-card-body h-100">

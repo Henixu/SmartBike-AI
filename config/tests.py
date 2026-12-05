@@ -46,7 +46,7 @@ def test_home_shows_real_demand_profile_and_commute_peaks(client):
     bars = response.context["hourly_demand"]
     assert len(bars) == 24
     assert [bar["hour"] for bar in bars if bar["peak"]] == [8, 17]  # morning and evening rush
-    assert response.context["model_scores"]["rmsle"] < 0.4
+    assert response.context["model_scores"]["r2"] > 0.9
 
 
 def test_home_counts_only_active_stations_and_available_bikes(client):

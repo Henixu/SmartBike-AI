@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+
+{% block title %}My reservations · SmartBike AI{% endblock %}
+
+{% block content %}
+<div class="container pb-4">
+  <div class="mx-auto" style="max-width: 52rem;">
+    <header class="sb-page-header d-flex flex-column flex-sm-row justify-content-between align-items-sm-end gap-3">
+      <div>
+        <h1 class="h2 mb-1">My reservations</h1>
+        <p class="text-muted mb-0">Free cancellation up to {{ cancel_minutes }} minutes before the start.</p>
+      </div>
+      <a class="btn btn-primary" href="{% url 'rentals:search' %}"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i> New reservation</a>
+    </header>
+
+    <ul class="nav nav-tabs sb-tabs mb-4">
+      <li class="nav-item">
+        <a class="nav-link {% if tab == 'upcoming' %}active{% endif %}" href="?tab=upcoming" {% if tab == 'upcoming' %}aria-current="page"{% endif %}>
+          Upcoming <span class="badge rounded-pill ms-1">{{ upcoming|length }}</span></a>
+      </li>
+      <li class="nav-item">
+        <a class="nav-link {% if tab == 'past' %}active{% endif %}" href="?tab=past" {% if tab == 'past' %}aria-current="page"{% endif %}>
+          Past & cancelled <span class="badge rounded-pill ms-1">{{ past|length }}</span></a>
+      </li>
+    </ul>
+
+    {% if tab == "upcoming" %}
+      {% for reservation in upcoming %}
+        <div class="mb-3">{% include "rentals/_reservation_card.html" %}</div>
+      {% empty %}
+        <div class="sb-card sb-empty">
+          <span class="sb-icon-tile" aria-hidden="true"><i class="bi bi-calendar-heart"></i></span>
+          <h2 class="h5">No upcoming ride</h2>
+          <p class="text-muted mb-3">Find a bike near you and book it in a few seconds.</p>
+          <a class="btn btn-primary" href="{% url 'rentals:search' %}">Find a bike</a>
+        </div>
+      {% endfor %}
+    {% else %}
+      {% for reservation in past %}
+        <div class="mb-3">{% include "rentals/_reservation_card.html" %}</div>
+      {% empty %}
+        <div class="sb-card sb-empty">
+          <span class="sb-icon-tile" aria-hidden="true"><i class="bi bi-clock-history"></i></span>
+          <h2 class="h5">Nothing here yet</h2>
+          <p class="text-muted mb-0">Your finished and cancelled reservations will appear here.</p>
+        </div>
+      {% endfor %}
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
