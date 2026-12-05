@@ -273,7 +273,7 @@ Run from the project root:
 python -m intelligence.ml.preprocessing   # ML-01: validate + clean     -> data/processed/bike_cleaned.csv
 python -m intelligence.ml.make_splits     # ML-02: our own train/test   -> data/processed/bike_{train,test}.csv
 python -m intelligence.ml.eda             # ML-03: charts + EDA summary -> notebooks/reports/
-python -m intelligence.ml.train           # US-04/05: compare models    -> intelligence/ml_models/bike_demand_model.pkl
+python -m intelligence.ml.train           # US-04/05: Ridge, Random Forest, XGBoost -> intelligence/ml_models/*.pkl
 python -m pytest                          # QA-01 / QA-02, US-04 / US-05
 ```
 
@@ -378,32 +378,35 @@ distributions (D = 0.017, p = 0.69).
 
 ### 6. Model training and comparison (US-04)
 
-- **Metric: RMSLE** (Kaggle's metric). It scores relative errors, which suits the skewed target.
+Three models are trained and compared (`intelligence/ml/train.py`): **Ridge** (linear regression),
+**Random Forest** and **XGBoost**. Each one is scored with four metrics, shown on `/intelligence/predictions/`:
+**MAE**, **MSE**, **RMSE** and **R²**.
+
 - **Log target**: every model learns `log1p(count)` (`TransformedTargetRegressor`) and predicts back with `expm1`.
-  Minimising squared error on the log scale is the same as minimising RMSLE.
-- **Selection on cross-validation, not on the test set**: 5-fold `GroupKFold` grouped by day on the training set,
-  same no-leakage rule as the split. The test set is scored once at the end.
+  Scores are computed on the real number of rentals, never on the log scale.
+- **Selection on cross-validation, not on the test set**: the best model has the lowest RMSE over a 5-fold
+  `GroupKFold` grouped by day on the training set, same no-leakage rule as the split. The test set is only reported.
 - Each model is a `Pipeline(build_preprocessor() → regressor)`, so preprocessing is learnt on training folds only.
 
-| Model | CV RMSLE (mean ± std) | Test RMSLE | Test RMSE | Test R² |
-|---|---|---|---|---|
-| **HistGradientBoosting** (selected) | **0.308 ± 0.018** | **0.306** | 41.8 | 0.949 |
-| Random forest | 0.331 ± 0.024 | 0.329 | 43.7 | 0.944 |
-| Baseline: mean per (hour, working day) | 0.599 ± 0.033 | 0.623 | 111.4 | 0.635 |
-| Ridge (linear) | 0.816 ± 0.007 | 0.810 | 135.6 | 0.459 |
+| Model | Test MAE | Test MSE | Test RMSE | Test R² | CV RMSE |
+|---|---|---|---|---|---|
+| **XGBoost** (selected) | **24.16** | **1670.29** | **40.87** | **0.951** | **43.90** |
+| Random Forest | 25.93 | 1908.65 | 43.69 | 0.944 | 48.46 |
+| Ridge (linear regression) | 87.29 | 18397.26 | 135.64 | 0.459 | 137.59 |
 
-- Gradient boosting halves the baseline error (−51% RMSLE on test). CV and test scores agree, so there is no sign of
-  overfitting to the test set.
-- Ridge is worse than the baseline: a linear model treats `hour` as a straight line and cannot represent the two
-  commute peaks or their interaction with `workingday`. Tree models learn these interactions directly.
+- Ridge is far behind: a linear model treats `hour` as a straight line and cannot represent the two commute peaks
+  or their interaction with `workingday`. Tree-based models learn these interactions directly.
+- Figures come from `intelligence/ml_models/bike_demand_model.json` and change if you retrain.
 
 ### 7. Saved model (US-05)
 
-- `train.py` saves the whole fitted pipeline (preprocessing + model + log transform) with `joblib.dump(compress=3)`
-  to `intelligence/ml_models/bike_demand_model.pkl` (~0.8 MB). The model is fitted on the training split only, so its
-  reported test score is honest.
-- `bike_demand_model.json` records the model name, scores, input columns, training date and library versions.
-  Load the model with the same scikit-learn version (see `requirements.txt`).
-- Django uses it through `intelligence/ml/predict.py`: `predict_demand([{"datetime": ..., "season": ..., ...}])`
-  adds the temporal features, calls the model and returns rentals per hour (never negative).
-  The path comes from `settings.ML_MODEL_PATH` (overridable with `ML_MODEL_PATH` in `.env`).
+- `train.py` saves each fitted pipeline (preprocessing + model + log transform) with `joblib.dump(compress=3)` to
+  `intelligence/ml_models/ridge.pkl`, `random_forest.pkl` and `xgboost.pkl`, plus a copy of the best one as
+  `bike_demand_model.pkl`. Models are fitted on the training split only, so their test scores are honest.
+- `bike_demand_model.json` records the best model, the MAE / MSE / RMSE / R² of all three, input columns, training
+  date and library versions. Load the models with the same scikit-learn and xgboost versions (see `requirements.txt`).
+- Django uses them through `intelligence/ml/predict.py`:
+  `predict_hourly_rentals([{"datetime": ..., "season": ..., ...}], model_key="xgboost")` adds the temporal features,
+  calls the model and returns rentals per hour (never negative). Without `model_key` the best model is used.
+  The default path comes from `settings.ML_MODEL_PATH` (overridable with `ML_MODEL_PATH` in `.env`).
+- On the predictions page the administrator picks the model (or leaves "Best model") and sees the accuracy table.

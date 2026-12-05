@@ -18,7 +18,7 @@ import numpy as np
 import pandas as pd
 
 from .ml.config import CLEANED_FILE, TEST_FILE
-from .ml.predict import predict_demand
+from .ml.predict import predict_hourly_rentals
 
 WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
@@ -85,7 +85,7 @@ def metrics(actual, predicted) -> dict:
 @lru_cache(maxsize=2)
 def _predicted(test_mtime: float, model_mtime: float) -> pd.DataFrame:
     test = _load(TEST_FILE).copy()
-    test["predicted"] = predict_demand(test[INPUT_COLUMNS].to_dict("records"))
+    test["predicted"] = predict_hourly_rentals(test[INPUT_COLUMNS].to_dict("records"))
     return test
 
 

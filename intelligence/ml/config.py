@@ -31,6 +31,14 @@ TEST_DAYS_PER_MONTH = 4
 # Cross-validation folds used to compare models (grouped by day, like the split).
 CV_FOLDS = 5
 
+# The three models compared by train.py, in the order shown on the page.
+# key -> readable name. The key is also the file name: ml_models/<key>.pkl
+MODEL_LABELS = {
+    "ridge": "Ridge (linear regression)",
+    "random_forest": "Random Forest",
+    "xgboost": "XGBoost",
+}
+
 DATETIME_COL = "datetime"
 TARGET = "count"
 # Components of the target: never usable as model inputs (ML-28).

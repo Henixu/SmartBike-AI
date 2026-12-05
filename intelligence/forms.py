@@ -6,6 +6,7 @@ from django.utils import timezone
 
 from accounts.forms import BootstrapFormMixin
 
+from .ml.config import MODEL_LABELS
 from .models import DemandPrediction
 
 PAST_DAYS = 30
@@ -16,6 +17,9 @@ MAX_TEMP_GAP = 10  # the model was trained on data cleaned of "feels like" value
 class PredictionForm(BootstrapFormMixin, forms.Form):
     SCOPE_DAY, SCOPE_HOUR = "day", "hour"
 
+    model = forms.ChoiceField(label="Model", required=False,
+                              choices=[("", "Best model (automatic)"), *MODEL_LABELS.items()],
+                              help_text="Compare their accuracy in the table below.")
     date = forms.DateField(widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
                            help_text="The day to forecast.")
     scope = forms.ChoiceField(choices=[(SCOPE_DAY, "Whole day"), (SCOPE_HOUR, "One hour")], initial=SCOPE_DAY)
@@ -31,7 +35,7 @@ class PredictionForm(BootstrapFormMixin, forms.Form):
 
     @classmethod
     def default_initial(cls) -> dict:
-        return {"date": timezone.localdate() + timedelta(days=1), "scope": cls.SCOPE_DAY, "hour": 8, "weather": 1,
+        return {"model": "", "date": timezone.localdate() + timedelta(days=1), "scope": cls.SCOPE_DAY, "hour": 8, "weather": 1,
                 "temp": 20, "humidity": 55, "windspeed": 12}
 
     def __init__(self, *args, **kwargs):

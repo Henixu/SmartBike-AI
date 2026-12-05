@@ -13,12 +13,11 @@ from accounts.permissions import PlatformAdminRequiredMixin
 
 from . import analytics, charts, services, stats
 from .forms import PredictionForm
+from .ml.config import MODEL_LABELS
 from .models import DemandPrediction
 
 HOURS = [f"{h:02d}h" for h in range(24)]
 HISTORY_PAGE_SIZE = 10
-MODEL_NAMES = {"hist_gradient_boosting": "Histogram gradient boosting", "random_forest": "Random forest",
-               "linear_regression": "Linear regression", "ridge": "Ridge regression"}
 
 
 def _parse_day(value) -> date | None:
@@ -35,7 +34,7 @@ def _model_info() -> dict:
         trained = datetime.fromisoformat(trained) if trained else None
     except ValueError:
         trained = None
-    return {"name": MODEL_NAMES.get(meta.get("model"), (meta.get("model") or "Unknown model").replace("_", " ").title()),
+    return {"name": MODEL_LABELS.get(meta.get("model"), (meta.get("model") or "Unknown model").replace("_", " ").title()),
             "trained_at": trained, "scores": (meta.get("scores") or {}).get("test") or {}}
 
 
@@ -55,12 +54,15 @@ class PredictionsView(PlatformAdminRequiredMixin, View):
         try:
             saved = services.generate_predictions(
                 request.user, day=data["date"], hours=form.hours(), weather=data["weather"], temp=data["temp"],
-                atemp=data["atemp"], humidity=data["humidity"], windspeed=data["windspeed"], holiday=data["holiday"])
+                atemp=data["atemp"], humidity=data["humidity"], windspeed=data["windspeed"], holiday=data["holiday"],
+                model_key=data["model"] or None)
         except services.PredictionUnavailable:
             form.add_error(None, "The trained model is not available. Train it first (python -m intelligence.ml.train).")
             return self.render(request, form, status=503)
         what = "24 hourly forecasts" if len(saved) > 1 else f"The {data['hour']:02d}:00 forecast"
-        messages.success(request, f"{what} for {data['date']:%A %d %B %Y} {'were' if len(saved) > 1 else 'was'} saved.")
+        model_name = MODEL_LABELS.get(saved[0].model_name, saved[0].model_name)
+        messages.success(request, f"{what} for {data['date']:%A %d %B %Y} {'were' if len(saved) > 1 else 'was'} "
+                                  f"saved ({model_name}).")
         return redirect(f"{reverse('intelligence:predictions')}?date={data['date'].isoformat()}")
 
     def render(self, request, form, status=200):
@@ -68,7 +70,8 @@ class PredictionsView(PlatformAdminRequiredMixin, View):
         day = _parse_day(request.GET.get("date"))
         if day is None and latest is not None:
             day = timezone.localtime(latest.target_datetime).date()
-        context = {"form": form, "model": _model_info(), "day": day, "forecast": None}
+        context = {"form": form, "model": _model_info(), "model_scores": services.model_scores_table(),
+                   "day": day, "forecast": None}
         if day is not None:
             by_hour = services.forecast_for_day(day)
             if by_hour:
@@ -82,6 +85,7 @@ class PredictionsView(PlatformAdminRequiredMixin, View):
                     "total": round(sum(known)), "hours": len(known), "peak_hour": peak_hour,
                     "peak_value": round(max(known)), "quietest_hour": min(by_hour, key=lambda h: by_hour[h].predicted_count),
                     "sample": sample, "complete": len(known) == 24,
+                    "model_label": MODEL_LABELS.get(sample.model_name, sample.model_name),
                     "summary": f"Predicted rentals per hour on {day:%A %d %B %Y}; busiest at {peak_hour:02d}:00 with "
                                f"about {round(max(known))} rentals.",
                 }

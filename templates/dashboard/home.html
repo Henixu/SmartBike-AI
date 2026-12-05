@@ -62,7 +62,7 @@
             <span><i class="bi bi-square-fill text-brand me-1" aria-hidden="true"></i> Hourly average</span>
             <span><i class="bi bi-square-fill me-1" style="color: var(--sb-accent)" aria-hidden="true"></i> Commute peaks</span>
             {% if model_scores %}
-              <span class="ms-sm-auto">Forecast error (RMSLE): <strong class="text-body">{{ model_scores.rmsle|floatformat:3 }}</strong></span>
+              <span class="ms-sm-auto">Forecast error (RMSE): <strong class="text-body">{{ model_scores.rmse|floatformat:1 }}</strong> rentals/h</span>
             {% endif %}
           </figcaption>
         </figure>

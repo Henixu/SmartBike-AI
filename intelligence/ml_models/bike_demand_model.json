@@ -1,17 +1,74 @@
 {
-  "model": "hist_gradient_boosting",
-  "file": "bike_demand_model.pkl",
-  "trained_at": "2026-11-06T15:50:35+00:00",
-  "trained_on": "bike_train.csv",
+  "model": "xgboost",
   "scores": {
-    "cv_rmsle_mean": 0.3083,
     "test": {
-      "rmsle": 0.306,
-      "rmse": 41.76,
-      "mae": 24.72,
-      "r2": 0.9487
+      "mae": 24.16,
+      "mse": 1670.29,
+      "rmse": 40.87,
+      "r2": 0.9509
     }
   },
+  "models": {
+    "ridge": {
+      "name": "Ridge (linear regression)",
+      "test": {
+        "mae": 87.29,
+        "mse": 18397.26,
+        "rmse": 135.64,
+        "r2": 0.4589
+      },
+      "train": {
+        "mae": 86.99,
+        "mse": 18788.94,
+        "rmse": 137.07,
+        "r2": 0.4217
+      },
+      "cv_rmse": 137.59
+    },
+    "random_forest": {
+      "name": "Random Forest",
+      "test": {
+        "mae": 25.93,
+        "mse": 1908.65,
+        "rmse": 43.69,
+        "r2": 0.9439
+      },
+      "train": {
+        "mae": 13.4,
+        "mse": 515.38,
+        "rmse": 22.7,
+        "r2": 0.9841
+      },
+      "cv_rmse": 48.46
+    },
+    "xgboost": {
+      "name": "XGBoost",
+      "test": {
+        "mae": 24.16,
+        "mse": 1670.29,
+        "rmse": 40.87,
+        "r2": 0.9509
+      },
+      "train": {
+        "mae": 14.43,
+        "mse": 549.2,
+        "rmse": 23.43,
+        "r2": 0.9831
+      },
+      "cv_rmse": 43.9
+    }
+  },
+  "ranking": [
+    "xgboost",
+    "random_forest",
+    "ridge"
+  ],
+  "selection": "lowest RMSE over 5-fold cross-validation (folds hold out whole days)",
+  "train_rows": 8594,
+  "test_rows": 2292,
+  "file": "bike_demand_model.pkl",
+  "trained_at": "2026-12-05T10:10:26+00:00",
+  "trained_on": "bike_train.csv",
   "input_columns": [
     "datetime",
     "season",
@@ -45,6 +102,7 @@
   "output": "predicted rentals per hour (count)",
   "versions": {
     "scikit-learn": "1.9.1",
+    "xgboost": "3.4.1",
     "joblib": "1.6.0",
     "numpy": "2.5.4",
     "pandas": "3.0.6"

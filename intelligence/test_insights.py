@@ -127,9 +127,9 @@ def test_the_latest_forecast_of_each_hour_wins(admin):
 
 @pytest.mark.django_db
 def test_an_unreadable_model_is_reported_not_crashed(admin, monkeypatch):
-    def broken(records):
+    def broken(records, model_key=None):
         raise FileNotFoundError("no model")
-    monkeypatch.setattr(services, "predict_demand", broken)
+    monkeypatch.setattr(services, "predict_hourly_rentals", broken)
     with pytest.raises(services.PredictionUnavailable):
         services.generate_predictions(admin, day=date(2026, 12, 2), hours=[8], weather=1, temp=20, atemp=20,
                                       humidity=50, windspeed=10)
@@ -299,7 +299,10 @@ def forecast_data(**overrides):
 @pytest.mark.django_db
 def test_an_administrator_generates_and_consults_a_day_forecast(client, admin):
     client.force_login(admin)
-    data = forecast_data()
+    wednesday = timezone.localdate() + timedelta(days=1)
+    while wednesday.weekday() != 2:  # a working day, so the commute peaks below are expected whatever today is
+        wednesday += timedelta(days=1)
+    data = forecast_data(date=wednesday.isoformat())
     response = client.post(reverse("intelligence:predictions"), data)
     assert response.status_code == 302 and response.url.endswith(f"?date={data['date']}")
     assert DemandPrediction.objects.count() == 24
@@ -337,12 +340,47 @@ def test_invalid_forecast_requests_are_refused(client, admin, override, field):
 
 @pytest.mark.django_db
 def test_a_missing_model_shows_a_message(client, admin, monkeypatch):
-    def broken(records):
+    def broken(records, model_key=None):
         raise FileNotFoundError("no model")
-    monkeypatch.setattr(services, "predict_demand", broken)
+    monkeypatch.setattr(services, "predict_hourly_rentals", broken)
     client.force_login(admin)
     response = client.post(reverse("intelligence:predictions"), forecast_data())
     assert response.status_code == 503 and "not available" in response.content.decode()
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("model_key", ["ridge", "random_forest", "xgboost"])
+def test_the_administrator_chooses_the_model(client, admin, model_key):
+    client.force_login(admin)
+    response = client.post(reverse("intelligence:predictions"), forecast_data(model=model_key))
+    assert response.status_code == 302
+    assert {p.model_name for p in DemandPrediction.objects.all()} == {model_key}
+
+
+@pytest.mark.django_db
+def test_without_a_choice_the_best_model_is_used(client, admin):
+    client.force_login(admin)
+    client.post(reverse("intelligence:predictions"), forecast_data(model=""))
+    assert {p.model_name for p in DemandPrediction.objects.all()} == {services.best_model_key()}
+
+
+@pytest.mark.django_db
+def test_an_unknown_model_is_refused(client, admin):
+    client.force_login(admin)
+    response = client.post(reverse("intelligence:predictions"), forecast_data(model="neural_network"))
+    assert response.status_code == 400 and "model" in response.context["form"].errors
+    assert not DemandPrediction.objects.exists()
+
+
+@pytest.mark.django_db
+def test_the_page_compares_mae_mse_rmse_and_r2_of_the_three_models(client, admin):
+    client.force_login(admin)
+    page = client.get(reverse("intelligence:predictions"))
+    rows = page.context["model_scores"]
+    assert [r["key"] for r in rows] == ["ridge", "random_forest", "xgboost"]
+    assert all({"mae", "mse", "rmse", "r2"} <= set(r) for r in rows) and sum(r["is_best"] for r in rows) == 1
+    html = page.content.decode()
+    assert all(label in html for label in ("MAE", "MSE", "RMSE", "R²", "Ridge", "Random Forest", "XGBoost"))
 
 
 @pytest.mark.django_db

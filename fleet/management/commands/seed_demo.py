@@ -205,7 +205,7 @@ class Command(BaseCommand):
     # --- ML predictions ------------------------------------------------------------------------------------
     def predictions(self, admin) -> int:
         try:
-            from intelligence.ml.predict import predict_demand
+            from intelligence.ml.predict import predict_hourly_rentals
         except ImportError:
             return 0
         model_name = "unknown"
@@ -226,7 +226,7 @@ class Command(BaseCommand):
                 "windspeed": 12.0 + (moment.hour % 5),
             })
         try:
-            counts = predict_demand([{"datetime": r["moment"].replace(tzinfo=None), "season": r["season"],
+            counts = predict_hourly_rentals([{"datetime": r["moment"].replace(tzinfo=None), "season": r["season"],
                                       "holiday": int(r["holiday"]), "workingday": int(r["workingday"]),
                                       "weather": r["weather"], "temp": r["temp"], "atemp": r["atemp"],
                                       "humidity": r["humidity"], "windspeed": r["windspeed"]} for r in rows])

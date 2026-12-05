@@ -15,6 +15,7 @@
       {% if form.non_field_errors %}
         <div class="alert alert-danger sb-alert" role="alert"><i class="bi bi-exclamation-octagon-fill" aria-hidden="true"></i><div>{{ form.non_field_errors }}</div></div>
       {% endif %}
+      {% include "includes/field.html" with field=form.model %}
       {% include "includes/field.html" with field=form.date %}
       <div class="row g-3">
         <div class="col-6">{% include "includes/field.html" with field=form.scope %}</div>
@@ -54,7 +55,7 @@
         <p class="small text-muted mt-3 mb-0">
           Assumed weather: {{ forecast.sample.get_weather_display|lower }}, {{ forecast.sample.temp|floatformat:0 }}°C,
           humidity {{ forecast.sample.humidity }}%, wind {{ forecast.sample.windspeed|floatformat:0 }} km/h.
-          Model: {{ forecast.sample.model_name }}.
+          Model: {{ forecast.model_label }}.
           {% if not forecast.complete %}Only {{ forecast.hours }} of 24 hours have been forecast for this day.{% endif %}
         </p>
       </section>
@@ -67,6 +68,41 @@
     {% endif %}
   </div>
 </div>
+
+{% if model_scores %}
+<section class="sb-card mb-4" aria-labelledby="scores-title">
+  <div class="sb-card-body pb-2">
+    <h2 id="scores-title" class="sb-card-title mb-1">Model accuracy</h2>
+    <p class="small text-muted mb-0">Scores on days the models never saw during training (lower is better, except R²).</p>
+  </div>
+  <div class="table-responsive">
+    <table class="table align-middle mb-0">
+      <thead><tr>
+        <th scope="col">Model</th>
+        <th scope="col" class="text-end">MAE</th><th scope="col" class="text-end">MSE</th>
+        <th scope="col" class="text-end">RMSE</th><th scope="col" class="text-end">R²</th>
+      </tr></thead>
+      <tbody>
+        {% for m in model_scores %}
+          <tr>
+            <th scope="row" class="fw-semibold">{{ m.name }}{% if m.is_best %} <span class="sb-status sb-status-ACTIVE ms-1">Best</span>{% endif %}</th>
+            <td class="text-end">{{ m.mae|floatformat:2 }}</td>
+            <td class="text-end">{{ m.mse|floatformat:"0g" }}</td>
+            <td class="text-end">{{ m.rmse|floatformat:2 }}</td>
+            <td class="text-end">{{ m.r2|floatformat:3 }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <dl class="sb-card-body small text-muted mb-0 pt-3 row g-2">
+    <div class="col-sm-6"><dt class="d-inline text-body">MAE</dt> <dd class="d-inline">mean absolute error: the average miss, in rentals per hour.</dd></div>
+    <div class="col-sm-6"><dt class="d-inline text-body">MSE</dt> <dd class="d-inline">mean squared error: big misses count a lot.</dd></div>
+    <div class="col-sm-6"><dt class="d-inline text-body">RMSE</dt> <dd class="d-inline">square root of the MSE, in rentals per hour.</dd></div>
+    <div class="col-sm-6"><dt class="d-inline text-body">R²</dt> <dd class="d-inline">share of the changes in demand the model explains (1 = perfect).</dd></div>
+  </dl>
+</section>
+{% endif %}
 
 <p class="small text-muted mb-4">
   <i class="bi bi-info-circle me-1" aria-hidden="true"></i>
