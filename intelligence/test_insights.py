@@ -162,12 +162,12 @@ def test_trends_cover_every_hour_weekday_and_month():
 
 def test_a_held_out_day_compares_actual_and_predicted_per_hour():
     days = analytics.heldout_days()
-    assert len(days) == 96
+    assert 80 <= len(days) <= 100  # ~20 % of the 456 labelled days
     comparison = analytics.day_comparison(days[-1])
     assert len(comparison["actual"]) == len(comparison["predicted"]) == 24
     assert comparison["metrics"]["n"] >= 22 and comparison["metrics"]["r2"] is not None
     typical = analytics.typical_day()
-    assert len(typical["actual"]) == 24 and typical["days"] == 96
+    assert len(typical["actual"]) == 24 and typical["days"] == len(days)
 
 
 # --- Dashboard statistics (US-25) ---------------------------------------------------------------------

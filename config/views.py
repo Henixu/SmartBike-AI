@@ -12,7 +12,6 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
 from fleet.models import Bike, Station
-from intelligence.ml.config import REPORTS_DIR
 
 logger = logging.getLogger(__name__)
 
@@ -38,8 +37,8 @@ def _read_json(path: Path) -> dict:
 
 
 def _hourly_demand() -> list[dict]:
-    """Average rentals for each hour of the day (EDA summary), scaled to 0-100 % for the bar chart."""
-    by_hour = _read_json(REPORTS_DIR / "eda_summary.json").get("mean_by_hour", {})
+    """Average rentals for each hour of the day (written by the ML pipeline), scaled to 0-100 % for the bar chart."""
+    by_hour = _read_json(settings.ML_MODEL_PATH.with_suffix(".json")).get("mean_by_hour", {})
     if len(by_hour) != 24:
         return []
     values = [float(by_hour[str(h)]) for h in range(24)]

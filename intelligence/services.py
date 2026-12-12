@@ -9,7 +9,7 @@ from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
-from .ml.config import MODEL_LABELS
+from .ml.pipeline import MODEL_LABELS
 from .ml.predict import predict_hourly_rentals
 from .models import DemandPrediction
 
@@ -28,7 +28,7 @@ def _metadata(path: str, mtime: float) -> dict:
 
 
 def model_metadata() -> dict:
-    """What ``train.py`` wrote next to the model: its name, scores and training date."""
+    """What ``pipeline.py`` wrote next to the model: its name, scores and training date."""
     path = settings.ML_MODEL_PATH.with_suffix(".json")
     try:
         return _metadata(str(path), path.stat().st_mtime)
@@ -37,7 +37,7 @@ def model_metadata() -> dict:
 
 
 def best_model_key() -> str | None:
-    """The model ``train.py`` found best (lowest cross-validation RMSE), or None if nothing was trained."""
+    """The model ``pipeline.py`` found best (lowest test RMSE), or None if nothing was trained."""
     return model_metadata().get("model")
 
 

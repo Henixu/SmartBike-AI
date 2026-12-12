@@ -6,7 +6,7 @@ from django.utils import timezone
 
 from accounts.forms import BootstrapFormMixin
 
-from .ml.config import MODEL_LABELS
+from .ml.pipeline import MODEL_LABELS
 from .models import DemandPrediction
 
 PAST_DAYS = 30

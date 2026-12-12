@@ -231,7 +231,7 @@ class Command(BaseCommand):
                                       "weather": r["weather"], "temp": r["temp"], "atemp": r["atemp"],
                                       "humidity": r["humidity"], "windspeed": r["windspeed"]} for r in rows])
         except FileNotFoundError:
-            self.stdout.write(self.style.WARNING("No trained model found: run python -m intelligence.ml.train"))
+            self.stdout.write(self.style.WARNING("No trained model found: run python -m intelligence.ml.pipeline"))
             return 0
         DemandPrediction.objects.bulk_create([
             DemandPrediction(target_datetime=r["moment"], season=r["season"], holiday=r["holiday"],

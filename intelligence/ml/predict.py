@@ -1,7 +1,7 @@
 """Load a trained model and predict hourly rentals (US-05).
 
 Used by the ``intelligence`` views and services. Each model file is the full pipeline saved by
-``train.py`` (preprocessing + regressor + log target), so a raw record only needs its calendar
+``pipeline.py`` (preprocessing + regressor + log target), so a raw record only needs its calendar
 features added before it is given to the model.
 """
 from __future__ import annotations
@@ -13,15 +13,14 @@ import numpy as np
 import pandas as pd
 from django.conf import settings
 
-from .config import MODEL_LABELS
-from .preprocessing import MODEL_FEATURES, add_temporal_features
+from .pipeline import FEATURES, MODEL_LABELS, add_features
 
-# Model keys, as saved by train.py in ml_models/<key>.pkl
+# Model keys, as saved by pipeline.py in ml_models/<key>.pkl
 AVAILABLE_MODEL_KEYS = tuple(MODEL_LABELS)
 
 
 def model_file_path(model_key: str | None = None):
-    """Path of the file holding a model. Without a key: the best model chosen by ``train.py``."""
+    """Path of the file holding a model. Without a key: the best model chosen by ``pipeline.py``."""
     default_file = settings.ML_MODEL_PATH
     if model_key is None:
         return default_file
@@ -52,6 +51,6 @@ def predict_hourly_rentals(records: list[dict], model_key: str | None = None) ->
     ``model_key`` is "ridge", "random_forest" or "xgboost"; leave it out to use the best model.
     """
     model = load_trained_model(model_key)  # first: refuses an unknown key or a missing file
-    features = add_temporal_features(pd.DataFrame(records))[MODEL_FEATURES]
+    features = add_features(pd.DataFrame(records))[FEATURES]
     predictions = model.predict(features)
     return np.clip(predictions, 0, None).tolist()  # rentals can't be negative

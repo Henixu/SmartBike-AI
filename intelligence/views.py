@@ -13,7 +13,7 @@ from accounts.permissions import PlatformAdminRequiredMixin
 
 from . import analytics, charts, services, stats
 from .forms import PredictionForm
-from .ml.config import MODEL_LABELS
+from .ml.pipeline import MODEL_LABELS
 from .models import DemandPrediction
 
 HOURS = [f"{h:02d}h" for h in range(24)]
@@ -57,7 +57,7 @@ class PredictionsView(PlatformAdminRequiredMixin, View):
                 atemp=data["atemp"], humidity=data["humidity"], windspeed=data["windspeed"], holiday=data["holiday"],
                 model_key=data["model"] or None)
         except services.PredictionUnavailable:
-            form.add_error(None, "The trained model is not available. Train it first (python -m intelligence.ml.train).")
+            form.add_error(None, "The trained model is not available. Train it first (python -m intelligence.ml.pipeline).")
             return self.render(request, form, status=503)
         what = "24 hourly forecasts" if len(saved) > 1 else f"The {data['hour']:02d}:00 forecast"
         model_name = MODEL_LABELS.get(saved[0].model_name, saved[0].model_name)

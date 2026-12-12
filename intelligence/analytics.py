@@ -17,12 +17,11 @@ from functools import lru_cache
 import numpy as np
 import pandas as pd
 
-from .ml.config import CLEANED_FILE, TEST_FILE
+from .ml.pipeline import CLEANED_FILE, INPUT_COLUMNS, TEST_FILE
 from .ml.predict import predict_hourly_rentals
 
 WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
-INPUT_COLUMNS = ["datetime", "season", "holiday", "workingday", "weather", "temp", "atemp", "humidity", "windspeed"]
 
 
 class DatasetUnavailable(Exception):
