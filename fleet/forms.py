@@ -102,6 +102,14 @@ class BikeStatusForm(forms.ModelForm):
         return status
 
 
+class TransferForm(BootstrapFormMixin, forms.Form):
+    source = forms.ModelChoiceField(queryset=Station.objects.order_by("name"), label="From", empty_label="Pick a station")
+    destination = forms.ModelChoiceField(queryset=Station.objects.filter(is_active=True).order_by("name"),
+                                         label="To", empty_label="Pick a station")
+    quantity = forms.IntegerField(label="Number of bikes", min_value=1, initial=1)
+    bike_type = forms.ChoiceField(required=False, label="Type", choices=[("", "Any type"), *Bike.BikeType.choices])
+
+
 class BikeFilterForm(BootstrapFormMixin, forms.Form):
     q = forms.CharField(required=False, label="Search",
                         widget=forms.TextInput(attrs={"placeholder": "Bike code", "type": "search"}))

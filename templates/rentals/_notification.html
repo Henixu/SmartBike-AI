@@ -1,0 +1,9 @@
+{% comment %}One notification, in the bell and in the list. Expects ``note``.{% endcomment %}
+<a class="sb-note {% if not note.read_at %}is-unread{% endif %}" href="{% url 'rentals:notification_open' note.pk %}">
+  <span class="sb-note-icon" aria-hidden="true"><i class="bi {% if note.kind == 'PAYMENT' %}bi-credit-card{% else %}bi-calendar-check{% endif %}"></i></span>
+  <span class="min-w-0">
+    <span class="d-block fw-semibold">{{ note.title }}{% if not note.read_at %}<span class="visually-hidden"> (unread)</span>{% endif %}</span>
+    <span class="d-block small text-muted">{{ note.body }}</span>
+    <time class="d-block small text-muted" datetime="{{ note.created_at|date:'c' }}">{{ note.created_at|date:"D j M, H:i" }}</time>
+  </span>
+</a>

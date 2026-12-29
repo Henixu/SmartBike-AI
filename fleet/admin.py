@@ -1,7 +1,7 @@
 from django.contrib import admin
 from django.db.models import Count, Q
 
-from .models import Bike, MaintenanceLog, Station
+from .models import Bike, BikeTransfer, MaintenanceLog, Station
 
 
 class BikeInline(admin.TabularInline):
@@ -60,6 +60,22 @@ class BikeAdmin(admin.ModelAdmin):
     def mark_maintenance(self, request, queryset):
         updated = queryset.update(status=Bike.Status.MAINTENANCE)
         self.message_user(request, f"{updated} bike(s) sent to maintenance.")
+
+
+@admin.register(BikeTransfer)
+class BikeTransferAdmin(admin.ModelAdmin):
+    """History only: bikes are moved from the Transfers page, which checks docks and bookings."""
+
+    list_display = ("created_at", "source", "destination", "quantity", "moved_by")
+    list_filter = ("source", "destination")
+    list_select_related = ("source", "destination", "moved_by")
+    date_hierarchy = "created_at"
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
 
 
 @admin.register(MaintenanceLog)

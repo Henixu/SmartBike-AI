@@ -1,0 +1,105 @@
+{% extends "fleet/manage/base.html" %}
+{% load smartbike %}
+
+{% block title %}Transfers · SmartBike AI{% endblock %}
+{% block heading %}Transfers{% endblock %}
+{% block subtitle %}Move bikes to the stations that run short.{% endblock %}
+
+{% block manage_content %}
+<div class="row g-4 mb-4">
+  <div class="col-lg-5">
+    <form method="post" class="sb-card sb-card-body h-100" novalidate data-sb-submit-once>
+      {% csrf_token %}
+      <h2 class="sb-card-title mb-3">Move bikes</h2>
+      {% include "includes/form_errors.html" %}
+      {% include "includes/field.html" with field=form.source %}
+      {% include "includes/field.html" with field=form.destination %}
+      <div class="row gx-3">
+        <div class="col-6">{% include "includes/field.html" with field=form.quantity %}</div>
+        <div class="col-6">{% include "includes/field.html" with field=form.bike_type %}</div>
+      </div>
+      <button type="submit" class="btn btn-primary w-100"><i class="bi bi-arrow-left-right me-1" aria-hidden="true"></i> Transfer</button>
+      <p class="form-text mb-0 mt-2">Booked bikes are never moved: their customer expects them at the station.</p>
+    </form>
+  </div>
+
+  <div class="col-lg-7">
+    <section class="sb-card sb-card-body h-100" aria-labelledby="suggestions-title">
+      <h2 id="suggestions-title" class="sb-card-title mb-3">Suggestions</h2>
+      {% for item in suggestions %}
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 py-3 {% if not forloop.last %}border-bottom{% endif %}">
+          <div>
+            <div class="fw-semibold">{{ item.source.name }} <i class="bi bi-arrow-right text-muted" aria-hidden="true"></i><span class="visually-hidden">to</span> {{ item.destination.name }}</div>
+            <div class="small text-muted">{{ item.destination.name }} has {{ item.destination.movable }} free bike{{ item.destination.movable|pluralize }} for {{ item.destination.capacity }} docks.</div>
+          </div>
+          <a class="btn btn-soft btn-sm" href="?source={{ item.source.pk }}&destination={{ item.destination.pk }}&quantity={{ item.quantity }}">Move {{ item.quantity }} bike{{ item.quantity|pluralize }}</a>
+        </div>
+      {% empty %}
+        <div class="text-center py-4">
+          <span class="sb-icon-tile mb-3" aria-hidden="true"><i class="bi bi-check2-circle"></i></span>
+          <p class="text-muted mb-0">Nothing to suggest. You can still move bikes with the form.</p>
+        </div>
+      {% endfor %}
+    </section>
+  </div>
+</div>
+
+<section class="sb-card mb-4" aria-labelledby="balance-title">
+  <div class="sb-card-body pb-3">
+    <h2 id="balance-title" class="sb-card-title">Station balance</h2>
+    <p class="small text-muted mb-0">Busiest first, by rides started in the last {{ demand_days }} days.</p>
+  </div>
+  <div class="table-responsive">
+    <table class="table sb-table">
+      <thead><tr>
+        <th scope="col">Station</th>
+        <th scope="col" class="text-end">Rides</th>
+        <th scope="col" class="text-end">Can be moved</th>
+        <th scope="col" class="text-end">Free docks</th>
+        <th scope="col" class="d-none d-md-table-cell" style="min-width: 12rem">Docks used</th>
+      </tr></thead>
+      <tbody>
+        {% for station in stations %}
+          {% with used=station.docked|percent_of:station.capacity %}
+          <tr>
+            <td class="fw-semibold">{{ station.name }}</td>
+            <td class="text-end">{{ station.demand }}</td>
+            <td class="text-end">{{ station.movable }}</td>
+            <td class="text-end">{{ station.free_docks }}</td>
+            <td class="d-none d-md-table-cell">
+              <div class="d-flex align-items-center gap-2">
+                <div class="sb-meter flex-grow-1" role="progressbar" aria-label="Docks used at {{ station.name }}" aria-valuenow="{{ used }}" aria-valuemin="0" aria-valuemax="100"><span style="width: {{ used }}%"></span></div>
+                <span class="small text-muted text-nowrap">{{ station.docked }}/{{ station.capacity }}</span>
+              </div>
+            </td>
+          </tr>
+          {% endwith %}
+        {% empty %}
+          <tr><td colspan="5" class="text-center text-muted py-4">No open station yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="sb-card" aria-labelledby="history-title">
+  <div class="sb-card-body pb-3"><h2 id="history-title" class="sb-card-title mb-0">Latest transfers</h2></div>
+  <div class="table-responsive">
+    <table class="table sb-table">
+      <thead><tr><th scope="col">Date</th><th scope="col">Route</th><th scope="col">Bikes</th><th scope="col">By</th></tr></thead>
+      <tbody>
+        {% for transfer in history %}
+          <tr>
+            <td class="text-nowrap">{{ transfer.created_at|date:"D j M, H:i" }}</td>
+            <td>{{ transfer.source.name|default:"Deleted station" }} → {{ transfer.destination.name|default:"Deleted station" }}</td>
+            <td><strong>{{ transfer.quantity }}</strong> <span class="small text-muted">{% for bike in transfer.bikes.all %}{{ bike.code }}{% if not forloop.last %}, {% endif %}{% endfor %}</span></td>
+            <td>{{ transfer.moved_by.username|default:"—" }}</td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="4" class="text-center text-muted py-4">No transfer yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

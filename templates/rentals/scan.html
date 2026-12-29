@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Scan a bike · SmartBike AI{% endblock %}
+
+{% block content %}
+<div class="container pb-4">
+  <div class="mx-auto" style="max-width: 32rem;">
+    <header class="sb-page-header">
+      <h1 class="h2 mb-1">Scan a bike</h1>
+      <p class="text-muted mb-0">Point your camera at the QR code on the frame to book, start or return the bike.</p>
+    </header>
+
+    <section class="sb-card sb-card-body mb-4" id="qr-scanner" aria-label="Camera scanner" hidden>
+      <div class="sb-scanner mb-3">
+        <video id="qr-video" playsinline muted hidden></video>
+        <div id="qr-placeholder"><i class="bi bi-qr-code-scan" aria-hidden="true"></i></div>
+      </div>
+      <p id="qr-status" class="small text-muted text-center" role="status">The camera is off.</p>
+      <button type="button" id="qr-toggle" class="btn btn-primary btn-lg w-100">Open the camera</button>
+    </section>
+
+    <form method="get" class="sb-card sb-card-body">
+      <label class="form-label" for="bike-code">Or type the bike code</label>
+      <div class="d-flex gap-2">
+        <input id="bike-code" name="code" class="form-control" value="{{ code }}" placeholder="SB-0001" maxlength="20" autocomplete="off" autocapitalize="characters" required>
+        <button type="submit" class="btn btn-soft">Continue</button>
+      </div>
+      <div class="form-text">It is painted on the frame, under the QR code.</div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+<script src="{% static 'js/qr-scanner.js' %}"></script>
+{% endblock %}

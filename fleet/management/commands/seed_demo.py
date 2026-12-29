@@ -4,10 +4,10 @@
     python manage.py seed_demo --reset   # wipe the previous demo activity and rebuild it
 
 Creates (on top of ``seed_fleet``):
-- demo accounts (1 administrator, 3 customers), passwords below;
+- demo accounts (1 administrator, 3 customers, 5 riders for the live map), passwords below;
 - reservations for demo_customer in every state: upcoming (cancellable), starting soon
   (no longer cancellable), finished, cancelled, plus other riders' bookings;
-- a ride in progress and ~30 completed rentals over the last two weeks, with payments;
+- rides in progress for the live map, and ~30 completed rentals over the last two weeks, with payments;
 - maintenance logs (open for bikes in the workshop, and resolved ones);
 - 24 hourly demand predictions made by the trained ML model.
 
@@ -39,6 +39,14 @@ DEMO_USERS = [
     ("demo_youssef", "youssef@smartbike.test", "Youssef", "Trabelsi", User.Role.CUSTOMER, CUSTOMER_PASSWORD),
     ("demo_ines", "ines@smartbike.test", "Ines", "Haddad", User.Role.CUSTOMER, CUSTOMER_PASSWORD),
 ]
+# One ride at a time per customer: these accounts only exist to put several bikes on the live map.
+LIVE_RIDERS = [
+    ("demo_rider1", "rider1@smartbike.test", "Karim", "Mansour", User.Role.CUSTOMER, CUSTOMER_PASSWORD),
+    ("demo_rider2", "rider2@smartbike.test", "Leila", "Gharbi", User.Role.CUSTOMER, CUSTOMER_PASSWORD),
+    ("demo_rider3", "rider3@smartbike.test", "Sami", "Jaziri", User.Role.CUSTOMER, CUSTOMER_PASSWORD),
+    ("demo_rider4", "rider4@smartbike.test", "Nour", "Chebbi", User.Role.CUSTOMER, CUSTOMER_PASSWORD),
+    ("demo_rider5", "rider5@smartbike.test", "Walid", "Ayari", User.Role.CUSTOMER, CUSTOMER_PASSWORD),
+]
 ISSUES = [
     "Flat rear tyre", "Brakes squeaking, pads worn", "Chain keeps slipping", "Front light not working",
     "Bell missing", "Saddle clamp loose", "Gear shifter stuck in 3rd", "Battery not charging",
@@ -61,7 +69,7 @@ class Command(BaseCommand):
         self.rng = random.Random(7)
         call_command("seed_fleet", stdout=self.stdout)
         users = self.create_users()
-        customers = [u for u in users.values() if u.role == User.Role.CUSTOMER]
+        customers = [users[name] for name, *_, role, _ in DEMO_USERS if role == User.Role.CUSTOMER]
 
         if reset:
             self.reset(users.values())
@@ -72,7 +80,8 @@ class Command(BaseCommand):
 
         self.now = timezone.now()
         history = self.completed_rentals(customers)
-        ride = self.ride_in_progress(users["demo_youssef"])
+        riders = [users["demo_youssef"], *(users[name] for name, *_ in LIVE_RIDERS)]
+        ride = sum(self.ride_in_progress(rider, started=25 + 7 * i) for i, rider in enumerate(riders))
         bookings = self.reservations(users)
         logs = self.maintenance(users["demo_admin"])
         predictions = self.predictions(users["demo_admin"])
@@ -86,7 +95,7 @@ class Command(BaseCommand):
     # --- Accounts -------------------------------------------------------------------------------
     def create_users(self) -> dict:
         users = {}
-        for username, email, first, last, role, password in DEMO_USERS:
+        for username, email, first, last, role, password in DEMO_USERS + LIVE_RIDERS:
             user, created = User.objects.get_or_create(
                 username=username, defaults={"email": email, "first_name": first, "last_name": last, "role": role})
             if created:
@@ -129,15 +138,17 @@ class Command(BaseCommand):
                 count += 1
         return count
 
-    def ride_in_progress(self, rider) -> int:
-        bike = available_bikes(self.now, self.now + timedelta(hours=2)).first()
-        if bike is None:
+    def ride_in_progress(self, rider, started: int) -> int:
+        """Put ``rider`` on a bike since ``started`` minutes, unless they are already riding."""
+        bikes = list(available_bikes(self.now, self.now + timedelta(hours=2)))
+        if not bikes or Rental.objects.filter(user=rider, status=Rental.Status.ACTIVE).exists():
             return 0
+        bike = self.rng.choice(bikes)
         start_station = bike.station
         bike.status, bike.station = Bike.Status.IN_USE, None
         bike.save()
         rental = Rental.objects.create(user=rider, bike=bike, start_station=start_station,
-                                       started_at=self.now - timedelta(minutes=25))
+                                       started_at=self.now - timedelta(minutes=started))
         Payment.objects.create(rental=rental, amount=Decimal("0"), status=Payment.Status.PENDING)
         return 1
 

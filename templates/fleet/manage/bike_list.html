@@ -5,6 +5,7 @@
 {% block heading %}Bikes{% endblock %}
 {% block subtitle %}{{ paginator.count }} bike{{ paginator.count|pluralize }}{% if is_filtered %} match these filters{% endif %}.{% endblock %}
 {% block actions %}
+  <a class="btn btn-soft" href="{% url 'fleet:bike_labels' %}{% if request.GET.station %}?station={{ request.GET.station|urlencode }}{% endif %}"><i class="bi bi-qr-code me-1" aria-hidden="true"></i> QR labels</a>
   <a class="btn btn-primary" href="{% url 'fleet:bike_create' %}"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i> New bike</a>
 {% endblock %}
 

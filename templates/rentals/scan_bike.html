@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% load smartbike %}
+
+{% block title %}Bike {{ bike.code }} · SmartBike AI{% endblock %}
+
+{% block content %}
+<div class="container pb-4">
+  <div class="mx-auto" style="max-width: 32rem;">
+    <header class="sb-page-header">
+      <nav aria-label="breadcrumb">
+        <ol class="breadcrumb sb-breadcrumb mb-2">
+          <li class="breadcrumb-item"><a href="{% url 'rentals:scan' %}">Scan a bike</a></li>
+          <li class="breadcrumb-item active" aria-current="page">{{ bike.code }}</li>
+        </ol>
+      </nav>
+      <h1 class="h2 mb-0">Bike {{ bike.code }}</h1>
+    </header>
+
+    <div class="sb-card">
+      <div class="sb-card-body d-flex align-items-center gap-3">
+        <span class="sb-bike-icon {% if bike.bike_type == 'ELECTRIC' %}electric{% endif %}" style="width:3.25rem;height:3.25rem;font-size:1.5rem" aria-hidden="true">
+          <i class="bi {% if bike.bike_type == 'ELECTRIC' %}bi-lightning-charge-fill{% else %}bi-bicycle{% endif %}"></i>
+        </span>
+        <div>
+          <div class="fw-bold">{{ bike.get_bike_type_display }} · {{ bike.hourly_rate|money }} / hour</div>
+          <div class="small text-muted">
+            {% if bike.station %}<i class="bi bi-geo-alt me-1" aria-hidden="true"></i>{{ bike.station.name }}{% endif %}
+            {% if bike.battery_level is not None %}<span class="ms-1"><i class="bi bi-battery-half me-1" aria-hidden="true"></i>{{ bike.battery_level }}%</span>{% endif %}
+          </div>
+        </div>
+      </div>
+
+      <div class="sb-card-body border-top">
+        {% if state == "riding" %}
+          <h2 class="h5">You're riding this bike</h2>
+          <p class="text-muted">Since {{ rental.started_at|date:"D j M, H:i" }} · <span data-sb-since="{{ rental.started_at|date:'c' }}">{{ rental.duration|duration }}</span></p>
+          <a class="btn btn-primary btn-lg w-100" href="{% url 'rentals:rental_return' rental.pk %}">Return the bike</a>
+
+        {% elif state == "pay" %}
+          <h2 class="h5">Held for you until {{ reservation.expires_at|time:"H:i" }}</h2>
+          <p class="text-muted">Pay to confirm your reservation, then you can start the ride.</p>
+          <a class="btn btn-primary btn-lg w-100" href="{% url 'rentals:pay_reservation' reservation.pk %}">Pay {{ reservation.estimated_price|money }}</a>
+
+        {% elif state == "start" %}
+          <h2 class="h5">Your bike is ready</h2>
+          <p class="text-muted">Reserved until {{ reservation.end_at|date:"D j M, H:i" }}.</p>
+          <form method="post" action="{% url 'rentals:rental_start' reservation.pk %}" data-sb-submit-once>
+            {% csrf_token %}
+            <button type="submit" class="btn btn-primary btn-lg w-100"><i class="bi bi-play-fill" aria-hidden="true"></i> Start ride</button>
+          </form>
+
+        {% elif state == "upcoming" %}
+          <h2 class="h5">Reserved for you, a bit later</h2>
+          <p class="text-muted">You can start the ride from <strong class="text-body">{{ reservation.ride_opens_at|date:"D j M, H:i" }}</strong> at {{ reservation.station.name }}.</p>
+          <a class="btn btn-soft w-100" href="{% url 'rentals:reservation_list' %}">My reservations</a>
+
+        {% elif state == "busy" %}
+          <h2 class="h5">You already have a ride in progress</h2>
+          <p class="text-muted">Return bike {{ rental.bike.code }} before taking another one.</p>
+          <a class="btn btn-primary btn-lg w-100" href="{% url 'rentals:rental_return' rental.pk %}">Return {{ rental.bike.code }}</a>
+
+        {% elif state == "book" %}
+          <h2 class="h5">Free now. How long do you need it?</h2>
+          <p class="text-muted">Pay, then start riding straight away.</p>
+          <div class="d-grid gap-2">
+            {% for option in options %}
+              <a class="btn btn-soft btn-lg d-flex justify-content-between"
+                 href="{% url 'rentals:reserve' bike.pk %}?date={{ start|date:'Y-m-d' }}&time={{ start|time:'H:i' }}&duration={{ option.minutes }}">
+                <span>{{ option.minutes|duration }}</span><span>{{ option.price|money }}</span>
+              </a>
+            {% endfor %}
+          </div>
+
+        {% else %}
+          <h2 class="h5">This bike isn't available right now</h2>
+          {% if others %}
+            <p class="text-muted">These bikes are free at {{ bike.station.name }}:</p>
+            <div class="d-grid gap-2">
+              {% for other in others %}
+                <a class="btn btn-soft d-flex justify-content-between" href="{% url 'rentals:scan_bike' other.pk %}">
+                  <span>{{ other.code }} · {{ other.get_bike_type_display }}</span><span>{{ other.hourly_rate|money }} / hour</span>
+                </a>
+              {% endfor %}
+            </div>
+          {% else %}
+            <p class="text-muted">It is booked, being ridden or in the workshop.</p>
+            <a class="btn btn-primary w-100" href="{% url 'rentals:search' %}">Find another bike</a>
+          {% endif %}
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

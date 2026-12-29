@@ -20,6 +20,10 @@
        {% if url_name == 'manage' %}aria-current="page"{% endif %}><i class="bi bi-grid-1x2 me-1" aria-hidden="true"></i> Overview & stations</a>
     <a href="{% url 'fleet:bike_list' %}" class="{% if 'bike_' in url_name %}active{% endif %}"
        {% if url_name == 'bike_list' %}aria-current="page"{% endif %}><i class="bi bi-bicycle me-1" aria-hidden="true"></i> Bikes</a>
+    <a href="{% url 'fleet:live_map' %}" class="{% if url_name == 'live_map' %}active{% endif %}"
+       {% if url_name == 'live_map' %}aria-current="page"{% endif %}><i class="bi bi-broadcast-pin me-1" aria-hidden="true"></i> Live map</a>
+    <a href="{% url 'fleet:transfers' %}" class="{% if url_name == 'transfers' %}active{% endif %}"
+       {% if url_name == 'transfers' %}aria-current="page"{% endif %}><i class="bi bi-arrow-left-right me-1" aria-hidden="true"></i> Transfers</a>
     <a href="{% url 'fleet:station_list' %}"><i class="bi bi-map me-1" aria-hidden="true"></i> Customer view</a>
     <a href="{% url 'admin:index' %}"><i class="bi bi-gear me-1" aria-hidden="true"></i> Django Admin</a>
   </nav>

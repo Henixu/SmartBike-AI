@@ -13,6 +13,7 @@ from django.contrib.postgres.fields import DateTimeRangeField, RangeOperators
 from django.core.validators import MinValueValidator
 from django.db import models
 from django.db.models import F, Func, Q
+from django.urls import reverse
 from django.utils import timezone
 
 from fleet.models import Bike, Station
@@ -223,3 +224,36 @@ class Payment(models.Model):
 
     def __str__(self):
         return f"Payment #{self.pk}: {self.amount} ({self.get_status_display()})"
+
+
+class Notification(models.Model):
+    """Message to a customer about a reservation or a payment, shown under the bell of the navbar."""
+
+    class Kind(models.TextChoices):
+        RESERVATION = "RESERVATION", "Reservation"
+        PAYMENT = "PAYMENT", "Payment"
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="notifications")
+    kind = models.CharField(max_length=12, choices=Kind.choices)
+    title = models.CharField(max_length=100)
+    body = models.CharField(max_length=255)
+    # What the notification opens. Without a target it opens the customer's reservations.
+    reservation = models.ForeignKey(Reservation, on_delete=models.CASCADE, null=True, blank=True, related_name="+")
+    rental = models.ForeignKey(Rental, on_delete=models.CASCADE, null=True, blank=True, related_name="+")
+    created_at = models.DateTimeField(default=timezone.now)
+    read_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+        indexes = [models.Index(fields=["user", "-created_at"], name="notification_user_recent")]
+
+    def __str__(self):
+        return f"{self.user}: {self.title}"
+
+    def get_absolute_url(self):
+        if self.rental_id:
+            return reverse("rentals:rental_detail", args=[self.rental_id])
+        if self.reservation_id and (self.reservation.is_awaiting_payment or self.reservation.is_upcoming):
+            return reverse("rentals:pay_reservation", args=[self.reservation_id])
+        past = "" if self.reservation_id is None else "?tab=past"
+        return reverse("rentals:reservation_list") + past

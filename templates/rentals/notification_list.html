@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+
+{% block title %}Notifications · SmartBike AI{% endblock %}
+
+{% block content %}
+<div class="container pb-4">
+  <div class="mx-auto" style="max-width: 44rem;">
+    <header class="sb-page-header d-flex flex-wrap justify-content-between align-items-end gap-3">
+      <div>
+        <h1 class="h2 mb-1">Notifications</h1>
+        <p class="text-muted mb-0">Your reservations and payments, newest first.</p>
+      </div>
+      {% if notification_summary.unread %}
+        <form method="post">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-soft"><i class="bi bi-check2-all me-1" aria-hidden="true"></i> Mark all as read</button>
+        </form>
+      {% endif %}
+    </header>
+
+    {% if page.object_list %}
+      <section class="sb-card p-2" aria-label="Notifications">
+        {% for note in page %}{% include "rentals/_notification.html" %}{% endfor %}
+      </section>
+      {% if page.has_other_pages %}
+        <nav class="d-flex justify-content-between align-items-center mt-3" aria-label="Pages">
+          <span class="small text-muted">Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+          <div class="d-flex gap-2">
+            {% if page.has_previous %}<a class="btn btn-soft btn-sm" href="?page={{ page.previous_page_number }}"><i class="bi bi-chevron-left" aria-hidden="true"></i> Newer</a>{% endif %}
+            {% if page.has_next %}<a class="btn btn-soft btn-sm" href="?page={{ page.next_page_number }}">Older <i class="bi bi-chevron-right" aria-hidden="true"></i></a>{% endif %}
+          </div>
+        </nav>
+      {% endif %}
+    {% else %}
+      <div class="sb-card sb-empty">
+        <span class="sb-icon-tile" aria-hidden="true"><i class="bi bi-bell"></i></span>
+        <h2 class="h5">No notifications yet</h2>
+        <p class="text-muted">Book a bike and we'll keep you posted about the reservation and its payment.</p>
+        <a class="btn btn-primary" href="{% url 'rentals:search' %}">Find a bike</a>
+      </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

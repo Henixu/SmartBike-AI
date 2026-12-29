@@ -45,7 +45,10 @@
             <strong>Payment successful.</strong> Your bike is booked.</p>
           {% if payment %}<p class="small text-muted mb-3">Transaction <code>{{ payment.transaction_reference }}</code></p>{% endif %}
           <p class="small mb-3">Free cancellation until <strong>{{ cancel_deadline|date:"D j M, H:i" }}</strong>; a paid reservation is refunded.</p>
-          <a class="btn btn-primary" href="{% url 'rentals:reservation_list' %}">View my reservations</a>
+          <div class="d-flex flex-wrap gap-2">
+            <a class="btn btn-primary" href="{% url 'rentals:reservation_list' %}">View my reservations</a>
+            <a class="btn btn-soft" href="{% url 'rentals:scan' %}"><i class="bi bi-qr-code-scan me-1" aria-hidden="true"></i> Scan the bike to start</a>
+          </div>
         </div>
       {% else %}
         <div class="sb-card-body border-top">

@@ -1,0 +1,19 @@
+{% comment %}Bell of the navbar: unread count and the latest notifications.{% endcomment %}
+{% with notes=notification_summary %}
+<div class="dropdown">
+  <button type="button" class="sb-icon-btn position-relative" data-bs-toggle="dropdown" aria-expanded="false"
+          aria-label="Notifications{% if notes.unread %}, {{ notes.unread }} unread{% endif %}">
+    <i class="bi bi-bell" aria-hidden="true"></i>
+    {% if notes.unread %}<span class="sb-bell-count" aria-hidden="true">{% if notes.unread > 9 %}9+{% else %}{{ notes.unread }}{% endif %}</span>{% endif %}
+  </button>
+  <div class="dropdown-menu dropdown-menu-end sb-bell-menu">
+    <div class="px-2 py-1 fw-bold">Notifications</div>
+    {% for note in notes.recent %}
+      {% include "rentals/_notification.html" %}
+    {% empty %}
+      <p class="text-muted small px-2 py-3 mb-0">Nothing yet. News about your reservations and payments will appear here.</p>
+    {% endfor %}
+    <a class="dropdown-item text-center text-brand mt-1" href="{% url 'rentals:notification_list' %}">See all</a>
+  </div>
+</div>
+{% endwith %}

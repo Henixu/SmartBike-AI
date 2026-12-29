@@ -94,3 +94,22 @@ class MaintenanceLog(models.Model):
     @property
     def is_resolved(self) -> bool:
         return self.resolved_at is not None
+
+
+class BikeTransfer(models.Model):
+    """Bikes moved from one station to another by an administrator."""
+
+    source = models.ForeignKey(Station, on_delete=models.SET_NULL, null=True, related_name="transfers_out")
+    destination = models.ForeignKey(Station, on_delete=models.SET_NULL, null=True, related_name="transfers_in")
+    bikes = models.ManyToManyField(Bike, related_name="transfers")
+    # Kept apart from ``bikes`` so the history stays right if a bike is deleted later.
+    quantity = models.PositiveSmallIntegerField(validators=[MinValueValidator(1)])
+    moved_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True,
+                                 related_name="bike_transfers")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.quantity} bike(s): {self.source} → {self.destination}"

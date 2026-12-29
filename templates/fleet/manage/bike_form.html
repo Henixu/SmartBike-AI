@@ -13,7 +13,7 @@
 {% block subtitle %}{% if object %}Status, location, battery and price.{% else %}Add a bike to the fleet.{% endif %}{% endblock %}
 
 {% block manage_content %}
-<div class="row">
+<div class="row g-4">
   <div class="col-lg-7">
     <form method="post" class="sb-card sb-card-body" novalidate data-sb-submit-once>
       {% csrf_token %}
@@ -41,6 +41,16 @@
       </div>
     </form>
   </div>
+  {% if object %}
+  <div class="col-lg-5">
+    <section class="sb-card sb-card-body text-center" aria-labelledby="qr-title">
+      <h2 id="qr-title" class="sb-card-title mb-3">QR code</h2>
+      <div class="sb-qr mx-auto mb-3" role="img" aria-label="QR code of bike {{ object.code }}">{{ qr }}</div>
+      <p class="small text-muted mb-3">Customers scan it to book this bike, start their ride or return it.</p>
+      <a class="btn btn-soft btn-sm" href="{{ scan_url }}">Open the scan page</a>
+    </section>
+  </div>
+  {% endif %}
 </div>
 {% endblock %}
 

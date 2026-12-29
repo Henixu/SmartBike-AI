@@ -21,6 +21,7 @@ from django.utils import timezone
 
 from fleet.models import Bike, Station
 
+from . import notifications
 from .models import Payment, Rental, Reservation
 from .payments import new_reference, process_card_payment
 
@@ -101,13 +102,15 @@ def reserve(user, bike, start, end) -> Reservation:
         now = timezone.now()
         try:
             with transaction.atomic():
-                return Reservation.objects.create(
+                reservation = Reservation.objects.create(
                     user=user, bike=bike, station=bike.station, start_at=start, end_at=end,
                     estimated_price=estimate_price(bike.hourly_rate, start, end),
                     status=Reservation.Status.PENDING, created_at=now,
                     # Never hold a slot past its own start.
                     expires_at=min(now + PAYMENT_HOLD, start),
                 )
+                notifications.reservation_held(reservation)
+                return reservation
         except IntegrityError as exc:  # someone booked it between our check and our insert
             raise BookingError(f"Bike {bike.code} has just been booked for this time. "
                                "Please pick another bike.") from exc
@@ -154,6 +157,10 @@ def pay_reservation(reservation_id, card_number: str):
         else:
             payment.status, payment.paid_at = Payment.Status.FAILED, None
         payment.save()
+        if result.success:
+            notifications.payment_succeeded(reservation, payment)
+        else:
+            notifications.payment_declined(reservation, payment)
     return payment, result.success
 
 
@@ -161,13 +168,14 @@ def pay_reservation(reservation_id, card_number: str):
 def expire_unpaid_reservations(now=None) -> int:
     """Release held reservations whose payment time is over; their unpaid payment attempts become FAILED."""
     now = now or timezone.now()
-    lapsed = list(Reservation.objects.select_for_update()
+    lapsed = list(Reservation.objects.select_for_update(of=("self",)).select_related("bike", "station")
                   .filter(status=Reservation.Status.PENDING, expires_at__lte=now))
     for reservation in lapsed:
         reservation.status = Reservation.Status.EXPIRED
         reservation.save(update_fields=["status"])
         Payment.objects.filter(reservation=reservation, status=Payment.Status.PENDING).update(
             status=Payment.Status.FAILED)
+        notifications.reservation_unpaid(reservation)
     return len(lapsed)
 
 
@@ -183,17 +191,20 @@ def cancel_reservation(reservation_id, now=None):
     if reservation.status not in (Reservation.Status.PENDING, Reservation.Status.ACTIVE):
         return reservation, payment
 
+    refund = None
     if payment is not None:
         if (payment.status == Payment.Status.PAID
                 and reservation.start_at - now >= Reservation.CANCELLATION_DEADLINE):
             payment.status = Payment.Status.REFUNDED
             payment.save(update_fields=["status"])
+            refund = payment
         elif payment.status == Payment.Status.PENDING:
             payment.status = Payment.Status.FAILED
             payment.save(update_fields=["status"])
     reservation.status = Reservation.Status.CANCELLED
     reservation.cancelled_at = now
     reservation.save(update_fields=["status", "cancelled_at"])
+    notifications.reservation_cancelled(reservation, refund)
     return reservation, payment
 
 
@@ -237,6 +248,48 @@ def stations_with_free_docks():
             .filter(docked__lt=F("capacity"))
             .annotate(free_docks=F("capacity") - F("docked"))
             .order_by("name"))
+
+
+# --- QR codes: what the customer can do with the bike in front of them ----------------------------------
+
+# A booking made from the QR code starts in a few minutes: enough time to pay, and because rides open
+# START_EARLY before their slot, the customer can leave as soon as it is paid.
+SCAN_LEAD = timedelta(minutes=10)
+SCAN_DURATIONS = [30, 60, 120, 240]
+
+
+def scan_actions(user, bike: Bike, now=None) -> dict:
+    """What scanning ``bike`` offers ``user``: a ``state`` and what its page needs.
+
+    States: riding (return it), pay, start, upcoming (booked for later), busy (already on another bike),
+    book (free now) and unavailable.
+    """
+    now = now or timezone.now()
+    ride = active_rental(user)
+    if ride is not None and ride.bike_id == bike.pk:
+        return {"state": "riding", "rental": ride}
+    reservation = (Reservation.objects.select_related("station")
+                   .filter(Q(status=Reservation.Status.ACTIVE)
+                           | Q(status=Reservation.Status.PENDING, expires_at__gt=now),
+                           user=user, bike=bike, end_at__gt=now).order_by("start_at").first())
+    if reservation is not None and reservation.status == Reservation.Status.PENDING:
+        return {"state": "pay", "reservation": reservation}
+    if ride is not None:
+        return {"state": "busy", "rental": ride}
+    if reservation is not None:
+        return {"state": "start" if reservation.can_start_ride else "upcoming", "reservation": reservation}
+
+    start = (now + SCAN_LEAD + timedelta(minutes=1)).replace(second=0, microsecond=0)
+    options = []
+    for minutes in SCAN_DURATIONS:
+        end = start + timedelta(minutes=minutes)
+        if not available_bikes(start, end).filter(pk=bike.pk).exists():
+            break  # booked by someone else before the end: longer slots don't fit either
+        options.append({"minutes": minutes, "price": estimate_price(bike.hourly_rate, start, end)})
+    if options:
+        return {"state": "book", "start": start, "options": options}
+    others = available_now(station=bike.station)[:4] if bike.station_id else []
+    return {"state": "unavailable", "others": others}
 
 
 @transaction.atomic
@@ -313,6 +366,7 @@ def return_rental(user, rental_id, station_id, now=None) -> Rental:
         payment.amount, payment.status = extra, Payment.Status.PAID
         payment.paid_at, payment.transaction_reference = ended_at, new_reference()
         payment.save()
+        notifications.extra_time_charged(rental, payment)
     elif payment is not None and payment.status == Payment.Status.PENDING:
         payment.delete()  # nothing left to pay
 
@@ -328,8 +382,13 @@ def return_rental(user, rental_id, station_id, now=None) -> Rental:
 def expire_missed_reservations(now=None) -> int:
     """A confirmed reservation whose slot is over without a ride was missed: it expires (no refund)."""
     now = now or timezone.now()
-    return Reservation.objects.filter(status=Reservation.Status.ACTIVE, end_at__lte=now).update(
-        status=Reservation.Status.EXPIRED)
+    missed = list(Reservation.objects.select_for_update(of=("self",)).select_related("bike", "station")
+                  .filter(status=Reservation.Status.ACTIVE, end_at__lte=now))
+    for reservation in missed:
+        reservation.status = Reservation.Status.EXPIRED
+        reservation.save(update_fields=["status"])
+        notifications.reservation_missed(reservation)
+    return len(missed)
 
 
 def refresh_statuses(now=None) -> dict:

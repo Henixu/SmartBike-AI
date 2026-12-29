@@ -212,7 +212,7 @@ def test_seed_demo_loads_every_kind_of_data_once():
     assert User.objects.get(username="demo_admin").is_staff
     statuses = set(Reservation.objects.filter(user=customer).values_list("status", flat=True))
     assert {"ACTIVE", "CANCELLED", "CONVERTED"} <= statuses
-    assert Rental.objects.filter(status=Rental.Status.ACTIVE).count() == 1
+    assert Rental.objects.filter(status=Rental.Status.ACTIVE).count() == 6  # several bikes on the live map
     assert Payment.objects.filter(status=Payment.Status.PAID).count() >= 10
     assert DemandPrediction.objects.count() == 24
 

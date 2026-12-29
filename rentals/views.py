@@ -18,7 +18,7 @@ from fleet.models import Bike
 
 from . import services
 from .forms import BikeSearchForm, PaymentForm, PaymentRecordFilterForm, ReturnBikeForm
-from .models import Payment, Rental, Reservation
+from .models import Notification, Payment, Rental, Reservation
 
 
 PREVIEW_PER_STATION = 4
@@ -320,6 +320,58 @@ class ReturnRideView(LoginRequiredMixin, View):
         messages.success(request, f"Ride finished. Bike {rental.bike.code} is back at {rental.end_station.name}. "
                                   "Thank you for riding with SmartBike!")
         return redirect("rentals:rental_detail", pk=rental.pk)
+
+
+# --- QR codes ---------------------------------------------------------------------------------------------
+
+class ScanView(LoginRequiredMixin, View):
+    """Scan a bike with the camera, or type the code painted on its frame (?code=SB-0001)."""
+
+    def get(self, request):
+        code = request.GET.get("code", "").strip()
+        if code:
+            bike = Bike.objects.filter(code__iexact=code).first()
+            if bike is not None:
+                return redirect("rentals:scan_bike", pk=bike.pk)
+            messages.error(request, f"No bike has the code “{code[:20]}”. Check the label on the frame.")
+        return render(request, "rentals/scan.html", {"code": code})
+
+
+class ScanBikeView(LoginRequiredMixin, View):
+    """The page a bike's QR code opens: start, return, pay or book, whatever fits this customer now."""
+
+    def get(self, request, pk):
+        bike = get_object_or_404(Bike.objects.select_related("station"), pk=pk)
+        services.refresh_statuses()
+        return render(request, "rentals/scan_bike.html", {"bike": bike, **services.scan_actions(request.user, bike)})
+
+
+# --- Notifications ----------------------------------------------------------------------------------------
+
+NOTIFICATIONS_PAGE_SIZE = 20
+
+
+class NotificationListView(LoginRequiredMixin, View):
+    """All notifications of the customer, newest first. POST marks them all as read."""
+
+    def get(self, request):
+        page = Paginator(request.user.notifications.all(), NOTIFICATIONS_PAGE_SIZE).get_page(request.GET.get("page"))
+        return render(request, "rentals/notification_list.html", {"page": page})
+
+    def post(self, request):
+        request.user.notifications.filter(read_at__isnull=True).update(read_at=timezone.now())
+        return redirect("rentals:notification_list")
+
+
+class NotificationOpenView(LoginRequiredMixin, View):
+    """Mark one notification as read and go to its reservation or ride."""
+
+    def get(self, request, pk):
+        notification = get_object_or_404(Notification.objects.select_related("reservation"), pk=pk, user=request.user)
+        if notification.read_at is None:
+            notification.read_at = timezone.now()
+            notification.save(update_fields=["read_at"])
+        return redirect(notification.get_absolute_url())
 
 
 @login_required

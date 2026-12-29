@@ -63,6 +63,7 @@ py -3.14 -m venv .venv
 |---|---|---|---|
 | Administrator | `demo.admin@smartbike.test` | `demo_admin` | `SmartBike-Admin-2026` |
 | Customer (Amira, has reservations in every state) | `demo.customer@smartbike.test` | `demo_customer` | `SmartBike-Rider-2026` |
+| Customers (one ride in progress each, for the live map) | `rider1@smartbike.test` … `rider5@smartbike.test` | `demo_rider1` … `demo_rider5` | `SmartBike-Rider-2026` |
 | Customers (rental history, a ride in progress) | `youssef@smartbike.test`, `ines@smartbike.test` | `demo_youssef`, `demo_ines` | `SmartBike-Rider-2026` |
 
 Run every test (ML + database + admin) with `.venv\Scripts\python -m pytest`. Database tests create and drop a
@@ -88,6 +89,7 @@ All pages share one look, defined in `static/css/app.css` (on top of Bootstrap 5
 ```
 accounts.User ─┬─< rentals.Reservation >── fleet.Bike >── fleet.Station
                │          │ 0..1                │ │
+               ├─< rentals.Notification
                ├─< rentals.Rental >─────────────┘ └─< fleet.MaintenanceLog
                │      │   ├── start_station / end_station ──> fleet.Station
                │      └── 1:1 rentals.Payment
@@ -102,6 +104,8 @@ accounts.User ─┬─< rentals.Reservation >── fleet.Bike >── fleet.St
 | `fleet` | `MaintenanceLog` | Issue reported on a bike, resolution date and cost |
 | `rentals` | `Reservation` | Bike booked by a user at a station for a time slot (`start_at` → `end_at`), with its estimated price |
 | `rentals` | `Rental` | A ride: who, which bike, from/to which station, when, price |
+| `fleet` | `BikeTransfer` | Bikes moved from one station to another: how many, which ones, by whom |
+| `rentals` | `Notification` | Message to a customer about a reservation or a payment, read or not |
 | `rentals` | `Payment` | Payment of one rental: amount, method, status |
 | `intelligence` | `DemandPrediction` | Inputs sent to the ML model and the predicted rentals for that hour |
 
@@ -226,6 +230,40 @@ Lifecycle: **book → pay → start → return**.
 - **History (US-23):** finished rides, newest first, 10 per page, with the number of rides, total time and total
   spent. Someone else's ride answers 404.
 - Ride rules live in `rentals/services.py` (`start_rental`, `return_rental`, `refresh_statuses`).
+
+## QR codes and notifications
+
+| URL | Page | Access |
+|---|---|---|
+| `/rentals/scan/` | Scan a bike with the camera, or type the code on its frame | Logged in |
+| `/rentals/bikes/<id>/scan/` | What the QR code of a bike opens | Logged in |
+| `/rentals/notifications/` | All your notifications; the bell in the navbar shows the latest and the unread count | Logged in |
+| `/fleet/manage/bikes/qr/?station=<id>` | QR labels to print, for one station or the whole fleet | Administrators |
+
+- The QR code holds the address of the bike's scan page, so the phone's own camera app works too. The page offers what
+  fits the customer now: **book** it (30 min → 4 h, the ride can start as soon as it is paid), **pay**, **start** the
+  ride or **return** the bike.
+- The camera needs HTTPS (or localhost). Set `SMARTBIKE_PUBLIC_URL` before printing labels from a local address:
+  otherwise the codes contain `127.0.0.1`, which a phone can't open.
+- Notifications are sent when a reservation is held, confirmed, cancelled, expired or missed, and when a payment is
+  received, declined or refunded. They are shown on the site only, no email is sent. Texts: `rentals/notifications.py`.
+
+## Live map and transfers
+
+| URL | Page | Access |
+|---|---|---|
+| `/fleet/manage/live/` | Every ride in progress on a map, refreshed every 5 seconds | Administrators |
+| `/fleet/manage/transfers/` | Move bikes between stations: form, suggestions, station balance, history | Administrators |
+
+- The rides on the live map are the real active rentals; their **position is simulated** (`fleet/simulation.py`),
+  because the bikes have no GPS: a loop around the nearby stations at 12 km/h, sped up 10 times to be visible.
+- When few customers are riding, the map can add 10, 20 or 40 **simulated rides** (blue, 20 by default, "Off" to hide
+  them). They start from bikes that are really docked, and end and restart by themselves. Nothing is saved, so
+  availability, revenue and statistics don't change.
+- **Transfers** are immediate and all or nothing. The destination must be open and have enough free docks. Bikes with a
+  current or upcoming reservation are never moved: their customer expects them at the booked station.
+- Suggestions refill stations under 30 % of movable bikes, busiest first (rides started in the last 7 days), from the
+  fullest stations. Rules: `fleet/services.py`.
 
 ## Predictions, dashboard and model analysis (US-24 → US-26)
 

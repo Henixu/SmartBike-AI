@@ -76,6 +76,7 @@ TEMPLATES = [
                 "django.template.context_processors.request",
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
+                "rentals.notifications.context",
             ],
         },
     },
@@ -162,6 +163,10 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 # Prices (bike hourly rates, reservation estimates) are stored as plain decimals in this currency.
 CURRENCY = env("SMARTBIKE_CURRENCY", "TND")
+
+# Address written in the bikes' QR codes, e.g. https://smartbike-ai.onrender.com. Empty: the address of the
+# page that shows the code (with 127.0.0.1, a phone can't open it).
+PUBLIC_URL = env("SMARTBIKE_PUBLIC_URL", "")
 
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [

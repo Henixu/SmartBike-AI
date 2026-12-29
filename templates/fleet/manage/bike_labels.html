@@ -1,0 +1,38 @@
+{% extends "fleet/manage/base.html" %}
+
+{% block title %}QR labels · SmartBike AI{% endblock %}
+{% block heading %}QR labels{% endblock %}
+{% block subtitle %}{{ bikes|length }} label{{ bikes|length|pluralize }} to print and stick on the frames.{% endblock %}
+{% block actions %}
+  <button type="button" class="btn btn-primary" onclick="window.print()"><i class="bi bi-printer me-1" aria-hidden="true"></i> Print</button>
+{% endblock %}
+
+{% block manage_content %}
+<form method="get" class="sb-card sb-card-body py-3 mb-4 d-print-none">
+  <label class="form-label small" for="label-station">Station</label>
+  <div class="d-flex gap-2" style="max-width: 28rem">
+    <select id="label-station" name="station" class="form-select">
+      <option value="">Whole fleet</option>
+      {% for station in stations %}<option value="{{ station.pk }}" {% if station_id == station.pk|stringformat:"s" %}selected{% endif %}>{{ station.name }}</option>{% endfor %}
+    </select>
+    <button type="submit" class="btn btn-soft">Show</button>
+  </div>
+</form>
+
+{% if bikes %}
+  <div class="sb-labels">
+    {% for bike in bikes %}
+      <figure class="sb-label">
+        <div class="sb-qr" role="img" aria-label="QR code of bike {{ bike.code }}">{{ bike.qr }}</div>
+        <figcaption><strong>{{ bike.code }}</strong><span>Scan to ride · SmartBike</span></figcaption>
+      </figure>
+    {% endfor %}
+  </div>
+{% else %}
+  <div class="sb-card sb-empty">
+    <span class="sb-icon-tile" aria-hidden="true"><i class="bi bi-qr-code"></i></span>
+    <h2 class="h5">No bike here</h2>
+    <p class="text-muted mb-0">Pick another station.</p>
+  </div>
+{% endif %}
+{% endblock %}

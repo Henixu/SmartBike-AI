@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Payment, Rental, Reservation
+from .models import Notification, Payment, Rental, Reservation
 
 
 @admin.register(Reservation)
@@ -30,6 +30,15 @@ class RentalAdmin(admin.ModelAdmin):
     list_select_related = ("user", "bike", "start_station", "end_station")
     date_hierarchy = "started_at"
     inlines = [PaymentInline]
+
+
+@admin.register(Notification)
+class NotificationAdmin(admin.ModelAdmin):
+    list_display = ("user", "kind", "title", "created_at", "read_at")
+    list_filter = ("kind", ("read_at", admin.EmptyFieldListFilter))
+    search_fields = ("user__username", "user__email", "title", "body")
+    autocomplete_fields = ("user", "reservation", "rental")
+    list_select_related = ("user",)
 
 
 @admin.register(Payment)
